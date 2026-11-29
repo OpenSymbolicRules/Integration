@@ -8,10 +8,10 @@ Write $F_ν$ for $J_ν$, $Y_ν$ or first-kind Hankel $H^{(1)}_ν=J_ν+iY_ν$. Th
 
 Set $d=m-ν-1$. Differentiating the leading term gives
 
-$$
+```math
 \frac{d}{dx}\left(\frac{x^m F_{ν+1}(ax)}{a}\right)
 = x^m F_ν(ax) + \frac{d}{a} x^{m-1} F_{ν+1}(ax).
-$$
+```
 
 | Condition | Oriented rewrite of the indefinite integral of $x^m F_ν(ax)$ |
 |---|---|

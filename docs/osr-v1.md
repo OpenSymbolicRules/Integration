@@ -10,6 +10,11 @@ generated, never edited by hand:
 | `v1/integration.report.json` | Machine-readable audit: metrics per domain and the rules not migrated. |
 | `v1/integration.report.md` | The same audit for humans, with the findings of every rule. |
 
+The report with source digest `91657130570f4d8ff783442b329fe1b367f8c2f0c9ed93072ca5bbc1631cbcd2`
+adds proofs for 74 strengthened variants over ℝ, including 12 over ℂ. It also
+adds a complex proof for 1.2.1.3 #32. The catalogue records 1,096 real proofs
+and 568 complex proofs, of which 273 are certified.
+
 ## Default-profile batch
 
 The preceding report (3,001 entries) added 118 original source identities from the default load order.
