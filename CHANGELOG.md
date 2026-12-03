@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is distributed under a GPL license any more.
 
 ### Added
+- Publish v1 artifacts from Verification report `6f3951f8…`: 169 more
+  strengthened variants are proved with hand-written proofs, 16 of them over ℂ
+  as well (1265 rules proved over ℝ, 584 over ℂ).
 - Publish v1 artifacts from Verification report `91657130…`: 74 more
   strengthened variants are proved with hand-written proofs, 12 of them over ℂ
   as well (1096 rules proved over ℝ, 568 over ℂ).
