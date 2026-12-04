@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is distributed under a GPL license any more.
 
 ### Added
+- Publish v1 artifacts from Verification report `d6b812c5…`: 14 corrected
+  variants of refuted rules (restated residuals for 5.1.4 and 7.1.4/7.2.4, a
+  closed form for 4.7.9 #79, sign corrections for the release rules 7.3.7 #20
+  and #22), proved over ℝ (4049 rules, 1761 proved over ℝ, 709 over ℂ).
 - Publish v1 artifacts from Verification report `f96b2f1c…`: 16 descendants
   of strengthened variants refuted over ℂ, proved over ℂ and ℝ (4035 rules,
   1747 proved over ℝ, 708 over ℂ).
