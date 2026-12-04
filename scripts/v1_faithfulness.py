@@ -296,10 +296,10 @@ def main(argv: list[str]) -> int:
         for rule in document.get("rules", []):
             corpus[f"{document.get('identity', path.stem)}:{rule['id']}"] = (
                 rule, document.get("semantics", {}))
-    ok, bad, strengthened, generalized = 0, 0, 0, 0
+    ok, bad, strengthened, generalized, corrected_n = 0, 0, 0, 0, 0
     rows = json.loads(args.ruleset.read_text())["rules"]
     has_release = any(str(r.get("legacy_id", "")).startswith("rubi@") for r in rows)
-    release_ok = release_strengthened = release_generalized = 0
+    release_ok = release_strengthened = release_generalized = release_corrected = 0
     if has_release:
         try:
             release = release_cells(RELEASE_EDITION)
@@ -329,8 +329,11 @@ def main(argv: list[str]) -> int:
             rule, semantics = corpus[legacy]
         exp = expected(rule, semantics)
         problems = []
+        # a corrected: finding marks a corrected variant only when the replacement changes
+        corrected_noted = (any(f.startswith("corrected:") for f in v1.get("findings", []))
+                           and v1["replacement"] != exp["replacement"])
         for key in ("pattern", "replacement"):
-            if v1[key] != exp[key]:
+            if v1[key] != exp[key] and not (key == "replacement" and corrected_noted):
                 problems.append(f"{key} differs")
         noted = any(f.startswith("strengthened:") for f in v1.get("findings", []))
         generalized_noted = any(f.startswith("generalized:") for f in v1.get("findings", []))
@@ -340,11 +343,19 @@ def main(argv: list[str]) -> int:
                    and proved)
         conds, base = v1["conditions"], exp["conditions"]
         added = noted and len(conds) > len(base) and conds[:len(base)] == base
+        # V1-R-005g: a corrected variant changes the replacement, keeps the source conditions
+        # as a prefix, and is derived and proved.
+        corrected = (corrected_noted and v1.get("provenance", {}).get("method") == "derived" and proved
+                     and len(conds) >= len(base) and conds[:len(base)] == base)
+        if corrected_noted and not corrected:
+            problems.append("correction requires derived provenance, a proved theorem and the source conditions as prefix")
+        if corrected_noted and generalized_noted:
+            problems.append("generalized and corrected findings cannot be combined")
         if generalized_noted and not general:
             problems.append("generalization requires derived provenance and a proved theorem")
         if generalized_noted and noted:
             problems.append("generalized and strengthened findings cannot be combined")
-        if conds != base and not added and not general:
+        if conds != base and not added and not general and not corrected:
             problems.append("conditions differs")
         declared = {i["variable"] for i in v1.get("independent", [])}
         documented = any(f.startswith("independence:") for f in v1.get("findings", []))
@@ -355,22 +366,27 @@ def main(argv: list[str]) -> int:
             bad += 1
             print(f"{v1['id']} ({legacy}): " + ", ".join(problems))
         elif is_release:
-            if general:
+            if corrected:
+                release_corrected += 1
+            elif general:
                 release_generalized += 1
             elif added:
                 release_strengthened += 1
             else:
                 release_ok += 1
+        elif corrected:
+            corrected_n += 1
         elif general:
             generalized += 1
         elif added:
             strengthened += 1
         else:
             ok += 1
-    print(f"{ok} faithful, {strengthened} strengthened, {generalized} generalized, {bad} different")
+    print(f"{ok} faithful, {strengthened} strengthened, {generalized} generalized, "
+          f"{corrected_n} corrected, {bad} different")
     if has_release:
         print(f"{release_ok} release-faithful, {release_strengthened} release-strengthened, "
-              f"{release_generalized} release-generalized")
+              f"{release_generalized} release-generalized, {release_corrected} release-corrected")
     return 1 if bad else 0
 
 

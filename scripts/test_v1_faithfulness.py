@@ -179,6 +179,55 @@ class GeneralizedConditionsTests(FaithfulnessTests):
         self.assertEqual(self.run_check(rule).returncode, 1)
 
 
+class CorrectedReplacementTests(FaithfulnessTests):
+    def corrected(self):
+        rule = self.good()
+        rule["replacement"] = lam(omv("b"))
+        rule["findings"] = ["corrected: the result of the parent rule is replaced; see the proof"]
+        rule["provenance"] = {"method": "derived"}
+        rule["verification"] = [{"domain": "real", "status": "proved", "theorem": "T.real"}]
+        return rule
+
+    def test_proved_correction_is_reported_separately(self):
+        result = self.run_check(self.corrected())
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("1 corrected", result.stdout)
+        self.assertIn("0 faithful", result.stdout)
+
+    def test_changed_replacement_needs_the_finding_proof_and_provenance(self):
+        rule = self.corrected()
+        rule["findings"] = []
+        self.assertEqual(self.run_check(rule).returncode, 1)
+        rule = self.corrected()
+        rule["verification"] = [{"domain": "real", "status": "unproved"}]
+        self.assertEqual(self.run_check(rule).returncode, 1)
+        rule = self.corrected()
+        rule["provenance"] = {"method": "converted"}
+        self.assertEqual(self.run_check(rule).returncode, 1)
+
+    def test_correction_does_not_hide_changed_pattern(self):
+        rule = self.corrected()
+        rule["pattern"] = omv("x")
+        self.assertEqual(self.run_check(rule).returncode, 1)
+
+    def test_corrected_finding_with_unchanged_replacement_is_strengthened(self):
+        rule = self.good()
+        rule["conditions"].append(oma("relation1", "neq", omv("b"), {"kind": "OMI", "integer": 0}))
+        rule["findings"] = ["strengthened: b ≠ 0 is appended", "corrected: the distributed variant was false"]
+        result = self.run_check(rule)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("1 strengthened", result.stdout)
+        self.assertIn("0 corrected", result.stdout)
+
+    def test_correction_keeps_the_original_conditions_as_prefix(self):
+        rule = self.corrected()
+        rule["conditions"].append(oma("relation1", "neq", omv("b"), {"kind": "OMI", "integer": 0}))
+        self.assertEqual(self.run_check(rule).returncode, 0)
+        rule = self.corrected()
+        rule["conditions"] = rule["conditions"][1:]
+        self.assertEqual(self.run_check(rule).returncode, 1)
+
+
 class PiConventionTest(unittest.TestCase):
     def test_literal_pi_in_phase_is_the_openmath_constant(self):
         import v1_faithfulness as F
