@@ -200,6 +200,23 @@ conditions after the converted ones only with a `strengthened:` finding; the
 script counts such rules separately (`N faithful, M strengthened, K
 different`).  `scripts/check-v1.sh` runs it.
 
+A legacy ID beginning with `rubi@<revision>:` addresses the original code
+cell in the final RUBI 4.17.3.0 edition. The default CI command resolves
+these IDs under `editions/rubi-4.17.3.0/rules/`. It requires the v1 Rubi
+source to cite the same revision and `file.m#ordinal` as the converted
+cell. Compatibility IDs continue to resolve under `rules/`.
+
+The checker pins all 7,375 converted cells. For each file it records the
+edition identity, its symbol semantics and the sorted pairs of source ordinal
+and SHA-256 of `canonical_payload(rule)`. It sorts files by identity and
+hashes the resulting UTF-8 JSON with sorted object keys, compact separators
+and unescaped Unicode. This commits to the source patterns, ordered guards
+and results even when two source forms project to identical OpenMath. The
+edition builder verifies upstream file bytes separately. Release rules use
+the same comparison and strengthening conventions as compatibility rules.
+The additional counters are `release-faithful`, `release-strengthened` and
+`release-generalized`. Missing cells and discrepancies fail the check.
+
 The v0.1 heads follow the converter's `OPENMATH_SEMANTICS`
 (`converter/src/rule_writer.jl`): besides `arith1`, `calculus1#int` and
 `transc1#ln`, the reciprocal, hyperbolic and inverse functions map to their
@@ -224,3 +241,8 @@ just update-v1 <Verification>/reports/<digest>
 ```
 
 Then update the Verification commit pinned in the CI workflow.
+
+The literal RUBI atom `Pi` denotes the OpenMath constant `nums1#pi`.
+For example, the phase shift in 4.1.1.1 code cell 5 of RUBI 4.17.3.0
+contains π/2. Emitting a free variable there lets the matched environment
+change the period shift. [OpenMath definition](https://openmath.org/cd/nums1.html#pi)

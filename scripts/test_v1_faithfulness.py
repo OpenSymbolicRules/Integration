@@ -179,6 +179,21 @@ class GeneralizedConditionsTests(FaithfulnessTests):
         self.assertEqual(self.run_check(rule).returncode, 1)
 
 
+class PiConventionTest(unittest.TestCase):
+    def test_literal_pi_in_phase_is_the_openmath_constant(self):
+        import v1_faithfulness as F
+        result=F.convert(["Add", "c", ["Multiply", "Pi", ["Power", 2, -1]]], SEM, "x")
+        phase=result["arguments"][1]["arguments"][0]
+        self.assertEqual(phase, oms("nums1", "pi"))
+        self.assertNotEqual(phase, omv("Pi"))
+
+    def test_pattern_and_other_atoms_keep_their_binding(self):
+        import v1_faithfulness as F
+        for atom, variable in [("p_", "p"), ("Pi_", "Pi"), ("pi", "pi"), ("PiValue","PiValue")]:
+            with self.subTest(atom=atom):
+                self.assertEqual(F.convert(atom, {}, "x"), omv(variable))
+
+
 class ExpConventionTest(unittest.TestCase):
     def test_power_of_e_is_the_exponential(self):
         import v1_faithfulness as F
@@ -331,6 +346,99 @@ class SqrtConventionTest(unittest.TestCase):
         got = F.convert(["Sqrt", "a"], {"Sqrt": "openmath:arith1#root"}, "x")
         self.assertEqual(got, {"kind": "OMA", "applicant": {"kind": "OMS", "cd": "arith1", "name": "root"},
                                "arguments": [{"kind": "OMV", "name": "a"}, {"kind": "OMI", "integer": 2}]})
+
+
+
+class ReleaseFaithfulnessTests(unittest.TestCase):
+    def setUp(self):
+        import v1_faithfulness as checker
+        from rubi_release import RELEASE, VERSION
+        self.checker = checker
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.path = "1 Algebraic functions/example.m"
+        self.key = f"rubi@{RELEASE}:{self.path}:2"
+        self.source = {"name": "Rubi", "locator": self.path + "#2", "revision": RELEASE}
+        self.rule = {"id": 2, "pattern": ["Int", "x_", "x_symbol"], "result": "x",
+                     "provenance": {"sources": [dict(self.source, version=VERSION)]}}
+        self.doc = {"identity": self.key.rsplit(":", 1)[0], "semantics": SEM, "rules": [self.rule]}
+        self.edition = self.root / "edition"
+        (self.edition / "rules").mkdir(parents=True)
+        (self.edition / "coverage.json").write_text(json.dumps({"revision": RELEASE, "version": VERSION}))
+        self.save()
+        self.v1 = dict(checker.expected(self.rule, SEM), id="sample", legacy_id=self.key,
+                       independent=[], provenance={"sources": [self.source]})
+        self.pin = self.fingerprint()
+        legacy = self.root / "compat"
+        legacy.mkdir()
+        (legacy / "f.json").write_text(json.dumps(dict(self.doc, identity="rubi:compat")))
+
+    def save(self):
+        (self.edition / "rules/f.json").write_text(json.dumps(self.doc))
+
+    def fingerprint(self):
+        from hashlib import sha256
+        from check_duplicate_rules import canonical_payload
+        # Independently reproduce the documented inventory serialization.
+        cell = sha256(canonical_payload(self.rule).encode()).hexdigest()
+        entries = [[self.doc["identity"], SEM, [[2, cell]]]]
+        return sha256(json.dumps(entries, sort_keys=True, ensure_ascii=False,
+                                 separators=(",", ":")).encode()).hexdigest()
+
+    def check(self, rules):
+        from contextlib import redirect_stdout, redirect_stderr
+        from io import StringIO
+        from unittest.mock import patch
+        path = self.root / "v1.json"
+        path.write_text(json.dumps({"rules": rules}))
+        output = StringIO()
+        with patch.object(self.checker, "RELEASE_EDITION", self.edition), \
+             patch.object(self.checker, "RELEASE_INDEX_SHA256", self.pin), \
+             redirect_stdout(output), redirect_stderr(output):
+            status = self.checker.main(["--rules", str(self.root / "compat"), str(path)])
+        return status, output.getvalue()
+
+    def test_mixed_profiles_and_strengthening(self):
+        compat = dict(self.v1, legacy_id="rubi:compat:2")
+        extra = dict(self.v1, id="variant", findings=["strengthened: excludes zero"],
+                     conditions=[oma("relation1", "neq", omv("a"), {"kind":"OMI", "integer":0})])
+        status, output = self.check([compat, self.v1, extra])
+        self.assertEqual(status, 0, output)
+        for counter in ("1 faithful", "1 release-faithful", "1 release-strengthened"):
+            self.assertIn(counter, output)
+
+    def test_unknown_release_cell_revision_or_forged_provenance(self):
+        for row in [dict(self.v1, legacy_id=self.key[:-1] + "3"),
+                    dict(self.v1, legacy_id=self.key.replace("rubi@", "rubi@0")),
+                    dict(self.v1, provenance={"sources": [dict(self.source, revision="wrong")]}),
+                    dict(self.v1, provenance={"sources": [dict(self.source, locator="other#2")]}),
+                    dict(self.v1, provenance={"sources": []})]:
+            with self.subTest(row=row):
+                self.assertEqual(self.check([row])[0], 1)
+
+    def test_release_cell_mutation_cannot_pass_even_if_the_v1_projection_matches(self):
+        self.rule["result"] = 1
+        self.save()
+        row = dict(self.v1, replacement=lam({"kind":"OMI","integer":1}))
+        status, output = self.check([row])
+        self.assertEqual(status, 1)
+        self.assertIn("fingerprint", output)
+
+    def test_bad_release_metadata_or_duplicates_fail(self):
+        self.doc["rules"].append(self.rule)
+        self.save()
+        self.assertEqual(self.check([self.v1])[0], 1)
+        self.doc["rules"].pop()
+        self.rule["provenance"]["sources"][0]["revision"] = "wrong"
+        self.save()
+        self.assertEqual(self.check([self.v1])[0], 1)
+
+    def test_release_formula_and_guards_use_the_legacy_comparison(self):
+        for row in [dict(self.v1, replacement=lam(omv("y"))),
+                    dict(self.v1, independent=[{"variable":"y","of":"x"}]),
+                    dict(self.v1, conditions=[oms("logic1","true")])]:
+            self.assertEqual(self.check([row])[0], 1)
 
 
 if __name__ == "__main__":

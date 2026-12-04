@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Check that the OSR v1 rules transcribe their v0.1 RUBI rules faithfully.
+"""Check that the OSR v1 rules transcribe their versioned RUBI sources faithfully.
 
 Each v1 rule with a `legacy_id` is compared with the OpenMath objects the
-v0.1 rule converts to under the documented conventions (docs/osr-v1.md):
+source rule converts to under the documented conventions (docs/osr-v1.md):
 
 * `Int[F, x]` → `int(λx. F)`; the result becomes `λx. G`, each residual
   `Int[H, x]` in `G` becoming `int(λx. H)(x)`;
@@ -34,14 +34,59 @@ Exit status 1 if a rule differs.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import sys
+
+from check_duplicate_rules import canonical_payload
+from rubi_release import RELEASE, VERSION
 
 BINARY = {("arith1", "plus"), ("arith1", "times")}
 EXP = {"kind": "OMS", "cd": "transc1", "name": "exp"}
 LAMBDA = {"kind": "OMS", "cd": "fns1", "name": "lambda"}
 INT = {"kind": "OMS", "cd": "calculus1", "name": "int"}
+
+
+# This index pins the converted cells shipped for this revision, independently of
+# the v1 artefact under review. It includes the source address and OpenMath semantics.
+RELEASE_EDITION = Path(__file__).resolve().parents[1] / "editions" / f"rubi-{VERSION}"
+RELEASE_INDEX_SHA256 = "f71e2a14e2274844c6bb7f1ceea69b878400478e4eb4b3a7ce94c4372325e319"
+
+
+def release_cells(edition: Path) -> dict:
+    coverage = json.loads((edition / "coverage.json").read_text())
+    if (coverage["version"], coverage["revision"]) != (VERSION, RELEASE):
+        raise ValueError("unexpected RUBI release version or revision")
+    cells, inventory = {}, []
+    for path in sorted((edition / "rules").rglob("*.json")):
+        if path.name == "meta.json":
+            continue
+        document = json.loads(path.read_text())
+        identity = document["identity"]
+        prefix = f"rubi@{RELEASE}:"
+        if not identity.startswith(prefix):
+            raise ValueError(f"{path}: wrong release identity {identity}")
+        fingerprints = []
+        for rule in document["rules"]:
+            ordinal = rule["id"]
+            key = f"{identity}:{ordinal}"
+            if key in cells:
+                raise ValueError(f"duplicate release cell {key}")
+            locator = f"{identity.removeprefix(prefix)}#{ordinal}"
+            sources = rule["provenance"]["sources"]
+            if not any((s.get("name"), s.get("version"), s.get("revision"), s.get("locator"))
+                       == ("Rubi", VERSION, RELEASE, locator) for s in sources):
+                raise ValueError(f"{key}: release cell provenance differs")
+            digest = hashlib.sha256(canonical_payload(rule).encode()).hexdigest()
+            fingerprints.append([ordinal, digest])
+            cells[key] = rule, document["semantics"], locator
+        inventory.append([identity, document["semantics"], sorted(fingerprints)])
+    encoded = json.dumps(sorted(inventory, key=lambda group: group[0]), sort_keys=True,
+                         ensure_ascii=False, separators=(",", ":")).encode()
+    if hashlib.sha256(encoded).hexdigest() != RELEASE_INDEX_SHA256:
+        raise ValueError("release cell fingerprint index differs from the pinned edition")
+    return cells
 
 
 def oms(uri: str) -> dict:
@@ -68,6 +113,8 @@ def convert(term, semantics: dict, var: str) -> dict:
     if isinstance(term, int):
         return {"kind": "OMI", "integer": term}
     if isinstance(term, str):
+        if term == "Pi":
+            return oms("openmath:nums1#pi")
         return {"kind": "OMV", "name": name(term)}
     head, args = term[0], term[1:]
     # RUBI writes inert copies sin, cos, … of the trig functions in some rules; same value.
@@ -250,13 +297,37 @@ def main(argv: list[str]) -> int:
             corpus[f"{document.get('identity', path.stem)}:{rule['id']}"] = (
                 rule, document.get("semantics", {}))
     ok, bad, strengthened, generalized = 0, 0, 0, 0
-    for v1 in json.loads(args.ruleset.read_text())["rules"]:
+    rows = json.loads(args.ruleset.read_text())["rules"]
+    has_release = any(str(r.get("legacy_id", "")).startswith("rubi@") for r in rows)
+    release_ok = release_strengthened = release_generalized = 0
+    if has_release:
+        try:
+            release = release_cells(RELEASE_EDITION)
+        except (ValueError, KeyError, OSError) as exc:
+            print(f"release validation failed: {exc}", file=sys.stderr)
+            return 1
+    for v1 in rows:
         legacy = v1.get("legacy_id")
-        if legacy is None or legacy not in corpus:
+        is_release = isinstance(legacy, str) and legacy.startswith("rubi@")
+        if is_release:
+            if legacy not in release:
+                print(f"{v1['id']}: unknown pinned release cell {legacy}")
+                bad += 1
+                continue
+            rule, semantics, locator = release[legacy]
+            sources = v1.get("provenance", {}).get("sources", [])
+            if not any((s.get("name"), s.get("revision"), s.get("locator"))
+                       == ("Rubi", RELEASE, locator) for s in sources):
+                print(f"{v1['id']}: release provenance differs for {legacy}")
+                bad += 1
+                continue
+        elif legacy is None or legacy not in corpus:
             print(f"{v1['id']}: no v0.1 rule {legacy}")
             bad += 1
             continue
-        exp = expected(*corpus[legacy])
+        else:
+            rule, semantics = corpus[legacy]
+        exp = expected(rule, semantics)
         problems = []
         for key in ("pattern", "replacement"):
             if v1[key] != exp[key]:
@@ -283,6 +354,13 @@ def main(argv: list[str]) -> int:
         if problems:
             bad += 1
             print(f"{v1['id']} ({legacy}): " + ", ".join(problems))
+        elif is_release:
+            if general:
+                release_generalized += 1
+            elif added:
+                release_strengthened += 1
+            else:
+                release_ok += 1
         elif general:
             generalized += 1
         elif added:
@@ -290,6 +368,9 @@ def main(argv: list[str]) -> int:
         else:
             ok += 1
     print(f"{ok} faithful, {strengthened} strengthened, {generalized} generalized, {bad} different")
+    if has_release:
+        print(f"{release_ok} release-faithful, {release_strengthened} release-strengthened, "
+              f"{release_generalized} release-generalized")
     return 1 if bad else 0
 
 
