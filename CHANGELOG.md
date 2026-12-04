@@ -23,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is distributed under a GPL license any more.
 
 ### Added
+- Publish v1 artifacts from Verification report `9ee8869f…`: the rules still
+  unproved over ℝ with a reviewed mapping are settled (61 proofs over ℝ, 15
+  of them vacuous, 4 over ℂ, counterexamples for the others) and 15 more
+  strengthened variants are proved (3051 rules, 1388 proved over ℝ, 604
+  over ℂ).
 - Publish v1 artifacts from Verification report `bd418408…`: seven
   strengthened variants false as distributed are corrected and proved; 24
   proofs and 252 counterexamples are added to existing rules (RUBI 4.1.12
