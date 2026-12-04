@@ -32,11 +32,11 @@ RUBI helpers and operational constructs still require explicit interpretation.
 
 `v1/` holds the first RUBI rules stated in the OSR v1 format, generated from
 Lean (`OpenSymbolicRules/Lean`) and tracked by
-`OpenSymbolicRules/Verification`: 3,359 entries, 308 of them from the RUBI 4.17.3.0 release. Over ℝ,
-1,610 are proved and certified and 1,749 have counterexamples. Over ℂ, 659
-are proved (364 certified), 620 have counterexamples, 1,911 are unproved and 169 are
+`OpenSymbolicRules/Verification`: 3,516 entries, 465 of them from the RUBI 4.17.3.0 release. Over ℝ,
+1,712 are proved and certified and 1,804 have counterexamples. Over ℂ, 689
+are proved (394 certified), 640 have counterexamples, 2,018 are unproved and 169 are
 unsupported. The report also lists 529 source identities considered for
-migration. The v1 catalogue includes 1,142 strengthened variants (81 of them from the
+migration. The v1 catalogue includes 1,188 strengthened variants (127 of them from the
 release) and four generalized variants. The default v0.1 manifest counts 7,418 source entries.
 Run `just source-status` to compare their original identities with v1.
 See [the v1 migration notes](docs/osr-v1.md).
