@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is distributed under a GPL license any more.
 
 ### Added
+- Publish v1 artifacts from Verification report `acb38ebe…`: 161 more rules
+  of the RUBI 4.17.3.0 release (105 source rules, 46 proved over ℝ and 59
+  refuted, and 56 strengthened variants; 3359 rules, 1610 proved over ℝ, 659
+  over ℂ).
 - Publish v1 artifacts from Verification report `c2ef2c9e…`: 147 rules of
   the RUBI 4.17.3.0 release absent from the v0.1 corpus (122 source rules,
   94 proved over ℝ and 28 refuted, and 25 strengthened variants), and the
