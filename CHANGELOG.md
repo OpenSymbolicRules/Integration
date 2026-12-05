@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is distributed under a GPL license any more.
 
 ### Added
+- Publish v1 artifacts from Verification report `d3321b5c…`: `arith1#root`
+  (index 2) is interpreted over ℂ as the principal square root off its branch
+  cut (provisional mapping for 380 more rules), and 15 rules are proved over ℂ
+  (4049 rules, 1761 proved over ℝ, 726 over ℂ).
 - Publish v1 artifacts from Verification report `2927d53f…`: `sec`, `csc`,
   `sech` and `csch` are interpreted over ℂ as in the CMP (reviewed mapping
   for 123 more rules), 4.5.2.1 #11 and #12 are proved over ℂ, and 8 rules
