@@ -30,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is distributed under a GPL license any more.
 
 ### Added
+- Publish v1 artifacts from Verification report `2927d53f…`: `sec`, `csc`,
+  `sech` and `csch` are interpreted over ℂ as in the CMP (reviewed mapping
+  for 123 more rules), 4.5.2.1 #11 and #12 are proved over ℂ, and 8 rules
+  move from unsupported to unproved over ℂ (4049 rules, 1761 proved over ℝ,
+  711 over ℂ).
 - Publish v1 artifacts from Verification report `d6b812c5…`: 14 corrected
   variants of refuted rules (restated residuals for 5.1.4 and 7.1.4/7.2.4, a
   closed form for 4.7.9 #79, sign corrections for the release rules 7.3.7 #20
