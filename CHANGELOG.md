@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is distributed under a GPL license any more.
 
 ### Added
+- Synchronize v1 with Verification report `66b6307e…` for Lean `38a01a7`.
+  The catalogue gains 34 original RUBI 4.17.3.0 cells and five guarded
+  variants. Of the 39 new entries, 18 carry explicit empty-domain findings
+  on the real carrier. Exports include 4,088 entries.
 - Publish v1 artifacts from Verification report `af53f705…`: 10 more rules
   proved over ℂ with the principal square root (4049 rules, 1761 proved over
   ℝ, 742 over ℂ).
