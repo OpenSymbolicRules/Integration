@@ -10,12 +10,19 @@ generated, never edited by hand:
 | `v1/integration.report.json` | Machine-readable audit: metrics per domain and the rules not migrated. |
 | `v1/integration.report.md` | The same audit for humans, with the findings of every rule. |
 
-The current report for Lean `38a01a7` contains 4,088 entries. Over ℝ, 1,795
-have proofs and 2,293 have counterexamples. A `vacuous:` finding marks a
+The Integration report contains 4,085 entries. Over ℝ, 1,795
+have proofs and 2,290 have counterexamples. A `vacuous:` finding marks a
 proof whose hypotheses or source domain admit no application. Over ℂ, 744
 have proofs, including 418 with reviewed mappings and certification. The
 machine-readable report provides the counts for every status under
 `metrics.real` and `metrics.complex`.
+
+The RUBI 4.17.3.0 cells 4.7.9 #44, 4.7.9 #45 and 5.3.6 #5 remain in the
+pinned source edition. Their source addresses and the reason for deferral
+appear in `not_migrated`. Each uses the literal `ImaginaryI` in a residual
+integral. The fragment needs a carrier-specific meaning for the imaginary unit
+before these cells can be exported. The fidelity checker rejects a projection
+that substitutes a free pattern variable for this constant.
 
 The earlier report with source digest `91657130570f4d8ff783442b329fe1b367f8c2f0c9ed93072ca5bbc1631cbcd2`
 adds proofs for 74 strengthened variants over ℝ, including 12 over ℂ. It also

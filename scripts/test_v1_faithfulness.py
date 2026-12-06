@@ -228,6 +228,19 @@ class CorrectedReplacementTests(FaithfulnessTests):
         self.assertEqual(self.run_check(rule).returncode, 1)
 
 
+class ImaginaryUnitTests(unittest.TestCase):
+    def test_literal_in_a_residual_integral_requires_a_carrier_mapping(self):
+        from v1_faithfulness import convert
+        with self.assertRaisesRegex(ValueError, "ImaginaryI"):
+            convert(["Int", ["Multiply", "ImaginaryI", "x"], "x"], SEM, "x")
+
+    def test_similarly_named_pattern_variables_still_bind(self):
+        from v1_faithfulness import convert
+        for atom in ("ImaginaryI_", "ImaginaryIndex", "imaginaryi"):
+            with self.subTest(atom=atom):
+                self.assertEqual(convert(atom, SEM, "x"), omv(atom.rstrip("_")))
+
+
 class PiConventionTest(unittest.TestCase):
     def test_literal_pi_in_phase_is_the_openmath_constant(self):
         import v1_faithfulness as F
@@ -456,6 +469,18 @@ class ReleaseFaithfulnessTests(unittest.TestCase):
         self.assertEqual(status, 0, output)
         for counter in ("1 faithful", "1 release-faithful", "1 release-strengthened"):
             self.assertIn(counter, output)
+
+    def test_unmapped_imaginary_unit_counts_as_a_difference(self):
+        self.rule["result"] = "ImaginaryI"
+        self.v1["replacement"] = self.checker.lam("x", omv("ImaginaryI"))
+        self.save()
+        self.pin = self.fingerprint()
+        status, output = self.check([self.v1])
+        self.assertEqual(status, 1)
+        self.assertIn(self.key, output)
+        self.assertIn("ImaginaryI", output)
+        self.assertIn("1 different", output)
+        self.assertIn("0 release-faithful", output)
 
     def test_unknown_release_cell_revision_or_forged_provenance(self):
         for row in [dict(self.v1, legacy_id=self.key[:-1] + "3"),

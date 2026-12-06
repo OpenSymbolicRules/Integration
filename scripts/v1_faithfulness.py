@@ -113,6 +113,8 @@ def convert(term, semantics: dict, var: str) -> dict:
     if isinstance(term, int):
         return {"kind": "OMI", "integer": term}
     if isinstance(term, str):
+        if term == "ImaginaryI":
+            raise ValueError("no carrier-specific v1 interpretation for RUBI ImaginaryI")
         if term == "Pi":
             return oms("openmath:nums1#pi")
         return {"kind": "OMV", "name": name(term)}
@@ -327,7 +329,12 @@ def main(argv: list[str]) -> int:
             continue
         else:
             rule, semantics = corpus[legacy]
-        exp = expected(rule, semantics)
+        try:
+            exp = expected(rule, semantics)
+        except (ValueError, KeyError) as exc:
+            print(f"{v1['id']} ({legacy}): cannot project source: {exc}")
+            bad += 1
+            continue
         problems = []
         # a corrected: finding marks a corrected variant only when the replacement changes
         corrected_noted = (any(f.startswith("corrected:") for f in v1.get("findings", []))
