@@ -7,6 +7,7 @@ Each record names a shipped rule by file identity, local ID and payload digest
 and gives its replacement. These tests check that the records still match the
 shipped rules, and evaluate the original and the corrected rules at explicit
 points: the original disagrees with its integrand, the replacement agrees."""
+import cmath
 import hashlib
 import json
 import math
@@ -81,9 +82,42 @@ class ErrataRecords(unittest.TestCase):
                     self.assertEqual(item["source_revision"], RELEASE)
                     self.assertIsInstance(item["source_cell"], int)
                 seen.add((item["section"], item["source_revision"]))
-        # Fifteen replacements in each source lineage.
-        self.assertEqual(len(replacements()), 30)
-        self.assertEqual(len(seen), 18)
+        # Sixteen replacements in each source lineage.
+        self.assertEqual(len(replacements()), 32)
+        self.assertEqual(len(seen), 20)
+
+
+class CoshIntegralGuard(unittest.TestCase):
+    def test_unary_sign_guard_and_fallback(self):
+        fixes = [r for r in replacements() if r["issue"].endswith("/18")]
+        self.assertCountEqual([(r["source_revision"], r["section"], r["rule_id"]) for r in fixes],
+                              [(COMPAT, "4.1.10", 5), (RELEASE, "4.1.10", 5)])
+        for item in fixes:
+            doc, original = shipped(item)
+            rules = doc["rules"]
+            sibling = rules[rules.index(original) + 1]
+            new = item["replacement"]
+            self.assertEqual((sibling["id"], sibling["pattern"]), (6, new["pattern"]))
+            self.assertEqual(sibling["constraints"], original["constraints"][:-1])
+            self.assertEqual(new["result"], original["result"])
+            sign_arg = ["Multiply", "c", "f", "fz", ["Power", "d", -1]]
+            self.assertEqual(original["constraints"][-1], ["NegQ", sign_arg, 0])
+            self.assertEqual(new["constraints"], sibling["constraints"] + [["NegQ", sign_arg]])
+            # On real numeric arguments only, Rubi's NegQ is strict negativity.
+            # For these small complex arguments the Chi series converges rapidly.
+            def chi(z):
+                return cmath.log(z) + sum(z**(2*k) / (2*k * math.factorial(2*k))
+                                          for k in range(1, 21))
+            funcs = dict(NegQ=lambda q: q < 0, CoshIntegral=chi, EqQ=lambda a, b: abs(a-b) < 1e-12,
+                         Complex=complex, sin=cmath.sin)
+            for c in (-2, 0, 2):
+                env = dict(d=1, f=1, fz=1, c=c, e=math.pi/2 + c*1j, Pi=math.pi,
+                           ImaginaryI=1j, x=0.5j)
+                self.assertTrue(evaluate(new["constraints"][1], env, funcs))
+                self.assertEqual(evaluate(new["constraints"][-1], env, funcs), c < 0)
+                chosen = new if c < 0 else sibling
+                value = derivative(lambda x: evaluate(chosen["result"], {**env, "x": x}, funcs), env["x"])
+                self.assertAlmostEqual(value, evaluate(new["pattern"][1], env, funcs), places=7)
 
 
 class UnboundUWitness(unittest.TestCase):

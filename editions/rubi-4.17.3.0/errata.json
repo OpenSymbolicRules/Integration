@@ -2962,5 +2962,151 @@
         ]
       ]
     }
+  },
+  {
+    "section": "4.1.10",
+    "file": "4-trig/4.1-sine/4.1.10-(c+d-x)^m-(a+b-sin)^n.json",
+    "file_identity": "rubi@f7fa0fd7bfacd326bc9e125473c5bad41cfad4e4:4 Trig functions/4.1 Sine/4.1.10 (c+d x)^m (a+b sin)^n.m",
+    "rule_id": 5,
+    "payload_sha256": "83f25ed6fe38434ad2b78acbf1fbc9e8c28b46e527033ad38877b18a6b3ec25c",
+    "source_revision": "f7fa0fd7bfacd326bc9e125473c5bad41cfad4e4",
+    "source_cell": 5,
+    "action": "replace",
+    "reason": "Rubi defines NegQ with one argument. Removing the trailing zero restores the sign test for the reflected CoshIntegral branch. Rule 6 follows as the fallback.",
+    "issue": "https://github.com/OpenSymbolicRules/Integration/issues/18",
+    "replacement_sha256": "d6a68886229ab3bc8ff77342c254061c45fa5c11988ebb1fbd3d476f5738aa40",
+    "replacement": {
+      "constraints": [
+        [
+          "FreeQ",
+          [
+            "List",
+            "c",
+            "d",
+            "e",
+            "f",
+            "fz"
+          ],
+          "x"
+        ],
+        [
+          "EqQ",
+          [
+            "Add",
+            [
+              "Multiply",
+              "d",
+              [
+                "Add",
+                "e",
+                [
+                  "Multiply",
+                  -1,
+                  "Pi",
+                  [
+                    "Power",
+                    2,
+                    -1
+                  ]
+                ]
+              ]
+            ],
+            [
+              "Multiply",
+              -1,
+              "c",
+              "f",
+              "fz",
+              "ImaginaryI"
+            ]
+          ],
+          0
+        ],
+        [
+          "NegQ",
+          [
+            "Multiply",
+            "c",
+            "f",
+            "fz",
+            [
+              "Power",
+              "d",
+              -1
+            ]
+          ]
+        ]
+      ],
+      "pattern": [
+        "Int",
+        [
+          "Multiply",
+          [
+            "sin",
+            [
+              "Add",
+              "e.",
+              [
+                "Multiply",
+                "f.",
+                [
+                  "Complex",
+                  0,
+                  "fz_"
+                ],
+                "x_"
+              ]
+            ]
+          ],
+          [
+            "Power",
+            [
+              "Add",
+              "c.",
+              [
+                "Multiply",
+                "d.",
+                "x_"
+              ]
+            ],
+            -1
+          ]
+        ],
+        "x_symbol"
+      ],
+      "result": [
+        "Multiply",
+        [
+          "CoshIntegral",
+          [
+            "Add",
+            [
+              "Multiply",
+              -1,
+              "c",
+              "f",
+              "fz",
+              [
+                "Power",
+                "d",
+                -1
+              ]
+            ],
+            [
+              "Multiply",
+              -1,
+              "f",
+              "fz",
+              "x"
+            ]
+          ]
+        ],
+        [
+          "Power",
+          "d",
+          -1
+        ]
+      ]
+    }
   }
 ]

@@ -31,6 +31,14 @@ The algebraic replacements preserve Rubi's dispatch with its private symbol unas
 
 The four trigonometric replacements retain the unweighted pattern. Write `t` for the trigonometric term raised to `n`. The source condition `b²=4ac` gives `(b+2ct)²=4c(a+bt+ct²)`. The extracted power ratio is locally constant on a regular domain with consistent branches and a nonzero divisor. An engine unable to establish those conditions should defer the rewrite. At `a=c=1, b=2, n=1, p=1/2` and positive trigonometric values, the extracted factor is exactly one half. Taking `u=3` makes the source residual give three times the input integrand. The corrected residual recovers the input throughout this interval. These are regression witnesses on a real domain. No Lean certificate is attached to these records.
 
+## Unary sign guard for the hyperbolic cosine integral (issue 18)
+
+In both editions, section 4.1.10 rule 5 calls `NegQ[c*f*fz/d, 0]`. Rubi defines only `NegQ[u_]`. In a clean Rubi session the binary call stays unevaluated, so the guard cannot authorize the rule. Consumers reproducing the raw source reach rule 6 when its conditions hold. Consumers applying the digest-matched erratum delete the trailing zero, leaving rule 5 in place immediately before rule 6. The predicate tests the fixed coefficient independently of the integration variable. [Issue 18](https://github.com/OpenSymbolicRules/Integration/issues/18) · [Rubi's predicate definition](https://github.com/RuleBasedIntegration/Rubi/blob/61e9c18ea248061cd83c67882f7c91a73cef912d/Rubi/IntegrationUtilityFunctions.m#L642-L643)
+
+For example, set `d=f=fz=1`, `c=−2` and `e=π/2−2i`. The repaired guard selects the reflected argument of Chi, which equals 2 at `x=0`. Taking `c=2` and `e=π/2+2i` instead selects rule 6. On numerical real coefficients, `NegQ` is strict negativity. In general consumers need the upstream notion of negative form, which can inspect symbolic and complex expressions.
+
+The [Lean theorem](../verification/RubiErrata18.lean) checks both affine substitutions on regular complex branches. It assumes a local function with derivative `cosh(z)/z` at the selected argument, the source phase equality and nonzero divisors. With `K=f*fz` and `z=c*K/d+K*x`, the phase equality gives `sin(e+i*K*x)=cosh(z)`. Differentiating `Chi(±z)/d` then recovers the input. The sign of `c*K/d` chooses a representation; the argument can still cross a singularity or branch cut as `x` varies. The theorem supplies a local derivative identity. It makes no global claim about an additive branch constant.
+
 ## Reproduce the released edition
 
 Use the repository's converter environment. The output directory must be new. The producer reads Git objects directly and works with any Rubi checkout containing the pinned commit. Pass the optional downloaded paclet to verify the archive digest and all 201 source blobs.

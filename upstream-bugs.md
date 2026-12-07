@@ -1,5 +1,9 @@
 # Upstream bugs
 
+## Rubi 4.17.3.0 binary call to the unary NegQ predicate
+
+In both release `f7fa0fd` (4.1.10 cell 5) and maintenance revision `61e9c18` (line 8), an extra zero in `NegQ[c*f*fz/d,0]` disables a Chi substitution. Both upstream utility files define the unary predicate only. The edition-specific replacements restore the unary guard. [Source report](https://github.com/OpenSymbolicRules/Integration/issues/18) · [Applicability and regression witnesses](docs/rubi-release.md#unary-sign-guard-for-the-hyperbolic-cosine-integral-issue-18)
+
 ## Rubi 4.17.3.0 unbound symbol in eight rules
 
 John Verzani reported four algebraic guards and four trigonometric results containing an unbound `u`. Both release `f7fa0fd` and maintenance revision `61e9c18` contain them. The algebraic replacements preserve the dispatch of the unassigned Rubi symbol. The residual replacements remove an extraneous multiplier. See the [edition addresses, applicability and witnesses](docs/rubi-release.md#unbound-symbol-in-eight-rubi-rules) and [original report](https://github.com/OpenSymbolicRules/Integration/issues/15).
