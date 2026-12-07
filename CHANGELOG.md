@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is distributed under a GPL license any more.
 
 ### Added
+- Correct six Rubi rules through replacement errata in both lineages (issue #16): the lost exponent of `ArcTan[c x^n]` and `ArcCot[c x^n]` in 5.3.2 #17 and #18, the swapped substitution signs of 4.3.9 #31 and #32, the missing residual `Int` of 8.6 #19, and the cosine power that replaces `(c Sin[e + f x])^m` in 4.1.7 #51. The shipped rule files keep the source text; numerical witnesses check each original and replacement.
 - Record edition-specific errata for eight Rubi rules with an unbound `u` (issue #15). Four replacements preserve algebraic guard behavior and four correct trigonometric residual integrals.
 
 - Record six RUBI 4.17.3.0 source cells with real counterexamples and five guard-strengthened variants with real proofs. The quarter-turn sine variant is also certified over the complex numbers.

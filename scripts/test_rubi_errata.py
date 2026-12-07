@@ -81,9 +81,9 @@ class ErrataRecords(unittest.TestCase):
                     self.assertEqual(item["source_revision"], RELEASE)
                     self.assertIsInstance(item["source_cell"], int)
                 seen.add((item["section"], item["source_revision"]))
-        # Fifteen replacements in each source lineage.
-        self.assertEqual(len(replacements()), 30)
-        self.assertEqual(len(seen), 18)
+        # Twenty-one replacements in each source lineage.
+        self.assertEqual(len(replacements()), 42)
+        self.assertEqual(len(seen), 26)
 
 
 class UnboundUWitness(unittest.TestCase):
@@ -285,6 +285,107 @@ class ProportionalSubstitutionWitness(unittest.TestCase):
                 self.check(item, {**base, "f": 2.0, "g": 3.0, "h": 1.0}, holds=False)
                 # The corrected condition e g = d h holds: the rewrite is an identity.
                 self.check(item, {**base, "f": 0.9, "g": 2.0, "h": 3.0}, holds=True)
+
+
+def split_product(expr):
+    """Coefficient factors and last operand of a Multiply, or of a release Star."""
+    if expr[0] == "Star":
+        return [expr[1]], expr[2]
+    assert expr[0] == "Multiply"
+    return expr[1:-1], expr[-1]
+
+
+class Issue16Witness(unittest.TestCase):
+    """5.3.2 #17-#18, 4.3.9 #31-#32, 8.6 #19 and 4.1.7 #51 (issue #16), in both lineages.
+
+    Each rule returns coef * Int[body, x], or coef * Subst[Int[body, x], x, U], with coef
+    locally constant, so its derivative is coef * body (resp. coef * body(U) U')."""
+
+    trig = {"sin": math.sin, "cos": math.cos, "tan": math.tan, "cot": lambda x: 1 / math.tan(x)}
+    trig.update({name.title(): fn for name, fn in trig.items()})
+
+    def cases(self, section, count=4):
+        items = [r for r in replacements() if r["section"] == section and r["issue"].endswith("/16")]
+        self.assertEqual(sorted(r["source_revision"] for r in items), sorted([COMPAT, RELEASE] * (count // 2)))
+        return items
+
+    def chain(self, result, env, funcs, x):
+        """coef(x) and the derivative of the result at x, given that Int[body, x]' = body."""
+        factors, last = split_product(result)
+        coef = lambda y: math.prod(evaluate(f, {**env, "x": y}, funcs) for f in factors)
+        self.assertAlmostEqual(derivative(coef, x), 0, places=6)
+        if last[0] == "Int":
+            return coef(x) * evaluate(last[1], {**env, "x": x}, funcs)
+        self.assertEqual((last[0], last[1][0], last[1][2], last[2]), ("Subst", "Int", "x", "x"))
+        U = lambda y: evaluate(last[3], {**env, "x": y}, funcs)
+        return coef(x) * evaluate(last[1][1], {**env, "x": U(x)}, funcs) * derivative(U, x)
+
+    def test_arctan_keeps_the_power(self):
+        funcs = {"Atan": math.atan, "Acot": lambda z: math.atan(1 / z)}
+        env = dict(a=0.5, b=1.2, c=0.8, d=1.7, m=1.5, n=2, p=2)
+        for item in self.cases("5.3.2"):
+            with self.subTest(item=(item["rule_id"], item["source_revision"])):
+                _, rule = shipped(item)
+                self.assertEqual(rule["constraints"], item["replacement"]["constraints"])
+                for x in (0.4, 0.9, 1.6):
+                    target = evaluate(rule["pattern"][1], {**env, "x": x}, funcs)
+                    self.assertGreater(abs(self.chain(rule["result"], env, funcs, x) - target), 1e-3)
+                    self.assertAlmostEqual(self.chain(item["replacement"]["result"], env, funcs, x), target)
+
+    def test_cotangent_and_tangent_substitution_signs(self):
+        # g = FreeFactors[Cot[d + e x], x] = 1; d + e x stays in (0, π/2).
+        env = dict(a=1.0, b=0.5, c=2.0, d=0.3, e=1.2, m=3, n=2, n2=4, p=0.5, g=1)
+        for item in self.cases("4.3.9"):
+            with self.subTest(item=(item["rule_id"], item["source_revision"])):
+                _, rule = shipped(item)
+                self.assertEqual(rule["constraints"], item["replacement"]["constraints"])
+                for payload in (rule, item["replacement"]):
+                    self.assertEqual(payload["result"][1][1][:2], ["Set", "g"])
+                for x in (0.2, 0.6, 1.0):
+                    target = evaluate(rule["pattern"][1], {**env, "x": x}, self.trig)
+                    # The source returns the negative of an antiderivative.
+                    self.assertAlmostEqual(self.chain(rule["result"][2], env, self.trig, x) / target, -1, places=6)
+                    self.assertAlmostEqual(self.chain(item["replacement"]["result"][2], env, self.trig, x) / target,
+                                           1, places=6)
+
+    def test_gamma_residual_integral(self):
+        # Gamma[2, z] = (1 + z) e^-z is the upper incomplete gamma function of order 2.
+        def gamma(s, z):
+            self.assertEqual(s, 2)
+            return (1 + z) * math.exp(-z)
+        funcs = {"Gamma": gamma}
+        env = dict(a=0.3, b=0.7, c=1.5, d=0.9, n=2, p=2)
+        for item in self.cases("8.6", 2):
+            with self.subTest(revision=item["source_revision"]):
+                _, rule = shipped(item)
+                self.assertEqual(rule["constraints"], item["replacement"]["constraints"])
+                factors, subst = split_product(rule["result"])
+                self.assertEqual((subst[0], subst[1][0]), ("Subst", "Gamma"))
+                coef = math.prod(evaluate(f, env, funcs) for f in factors)
+                original = lambda y: coef * evaluate(subst[1], {**env, "x": evaluate(subst[3], {**env, "x": y}, funcs)}, funcs)
+                for x in (0.4, 1.0, 2.7):
+                    target = evaluate(rule["pattern"][1], {**env, "x": x}, funcs)
+                    self.assertGreater(abs(derivative(original, x) - target), 1e-3)
+                    self.assertAlmostEqual(self.chain(item["replacement"]["result"], env, funcs, x), target, places=6)
+
+    def test_sine_power_under_cosine_substitution(self):
+        # ff = FreeFactors[Cos[e + f x], x] = 1. Python's pow takes the principal branch for a
+        # negative base, so the points with Sin[e + f x] < 0 give complex values.
+        envs = (dict(a=2.0, b=0.7, c=1.3, e=0.2, f=1.1, m=1 / 3, n=1, p=0.5, ff=1),
+                dict(a=2.0, b=-0.4, c=-0.8, e=0.0, f=1.0, m=-2.5, n=3, p=-1, ff=1))
+        for item in self.cases("4.1.7", 2):
+            _, rule = shipped(item)
+            self.assertEqual(rule["constraints"], item["replacement"]["constraints"])
+            for payload in (rule, item["replacement"]):
+                self.assertEqual(payload["result"][1][1][:2], ["Set", "ff"])
+            for env in envs:
+                for t in (0.6, 1.9, 3.6, 4.4):
+                    x = (t - env["e"]) / env["f"]
+                    with self.subTest(revision=item["source_revision"], m=env["m"], t=t):
+                        target = evaluate(rule["pattern"][1], {**env, "x": x}, self.trig)
+                        self.assertGreater(abs(self.chain(rule["result"][2], env, self.trig, x) - target), 1e-3)
+                        self.assertAlmostEqual(self.chain(item["replacement"]["result"][2], env, self.trig, x),
+                                               target, places=6)
 
 
 if __name__ == "__main__":
