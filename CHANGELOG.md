@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is distributed under a GPL license any more.
 
 ### Added
+
+- Record six RUBI 4.17.3.0 source cells with real counterexamples and five guard-strengthened variants with real proofs. The quarter-turn sine variant is also certified over the complex numbers.
 - Synchronize v1 with Verification report `66b6307e…` for Lean `38a01a7`.
   The catalogue gains 34 original RUBI 4.17.3.0 cells and five guarded
   variants. Of the 39 new entries, 18 carry explicit empty-domain findings

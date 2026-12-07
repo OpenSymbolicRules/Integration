@@ -10,10 +10,10 @@ generated, never edited by hand:
 | `v1/integration.report.json` | Machine-readable audit: metrics per domain and the rules not migrated. |
 | `v1/integration.report.md` | The same audit for humans, with the findings of every rule. |
 
-The Integration report contains 4,085 entries. Over ℝ, 1,795
-have proofs and 2,290 have counterexamples. A `vacuous:` finding marks a
-proof whose hypotheses or source domain admit no application. Over ℂ, 744
-have proofs, including 418 with reviewed mappings and certification. The
+The Integration report contains 4,096 entries. Over ℝ, 1,800
+have proofs and 2,296 have counterexamples. A `vacuous:` finding marks a
+proof whose hypotheses or source domain admit no application. Over ℂ, 745
+have proofs, including 419 with reviewed mappings and certification. The
 machine-readable report provides the counts for every status under
 `metrics.real` and `metrics.complex`.
 
