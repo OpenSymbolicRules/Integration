@@ -8,6 +8,16 @@ In both release `f7fa0fd` (4.1.10 cell 5) and maintenance revision `61e9c18` (li
 
 John Verzani reported four algebraic guards and four trigonometric results containing an unbound `u`. Both release `f7fa0fd` and maintenance revision `61e9c18` contain them. The algebraic replacements preserve the dispatch of the unassigned Rubi symbol. The residual replacements remove an extraneous multiplier. See the [edition addresses, applicability and witnesses](docs/rubi-release.md#unbound-symbol-in-eight-rubi-rules) and [original report](https://github.com/OpenSymbolicRules/Integration/issues/15).
 
+## RUBI 5.3.2 lines 24–25, 4.3.9 lines 28–29, 8.6 line 25 and 4.1.7 line 34: incorrect substitutions
+
+John Verzani traced 17 wrong SymJOSR answers on the RUBI test problems to six rules, stated identically in release `f7fa0fd` and maintenance revision `61e9c18`. The 5.3.2 residual integrals drop the exponent of `ArcTan[c x^n]` and `ArcCot[c x^n]`, the 4.3.9 cotangent and tangent substitutions have their signs swapped (and their residual pulls a power out of a fractional power, which fails where the inner function is negative), the 8.6 rule for `Gamma[p, d (a + b Log[c x^n])]/x` omits the residual `Int` and admits `n = 0`, and 4.1.7 writes `(c Sin[e + f x])^m` as `(c Cos[e + f x])^m` after substituting `u = Cos[e + f x]/ff`. See the [edition addresses, replacements and witnesses](docs/rubi-release.md#six-incorrect-substitutions-issue-16) and [original report](https://github.com/OpenSymbolicRules/Integration/issues/16).
+[5.3.2 line 24](https://github.com/RuleBasedIntegration/Rubi/blob/61e9c18ea248061cd83c67882f7c91a73cef912d/Rubi/IntegrationRules/5%20Inverse%20trig%20functions/5.3%20Inverse%20tangent/5.3.2%20(d%20x)%5Em%20(a%2Bb%20arctan(c%20x%5En))%5Ep.m#L24) ·
+[4.3.9 line 28](https://github.com/RuleBasedIntegration/Rubi/blob/61e9c18ea248061cd83c67882f7c91a73cef912d/Rubi/IntegrationRules/4%20Trig%20functions/4.3%20Tangent/4.3.9%20trig%5Em%20(a%2Bb%20tan%5En%2Bc%20tan%5E(2%20n))%5Ep.m#L28) ·
+[8.6 line 25](https://github.com/RuleBasedIntegration/Rubi/blob/61e9c18ea248061cd83c67882f7c91a73cef912d/Rubi/IntegrationRules/8%20Special%20functions/8.6%20Gamma%20functions.m#L25) ·
+[4.1.7 line 34](https://github.com/RuleBasedIntegration/Rubi/blob/61e9c18ea248061cd83c67882f7c91a73cef912d/Rubi/IntegrationRules/4%20Trig%20functions/4.1%20Sine/4.1.7%20(d%20trig)%5Em%20(a%2Bb%20(c%20sin)%5En)%5Ep.m#L34)
+
+Both pinned revisions also allow zero angular slope in these guards. In 4.3.9 the substitution divides by `e`, and in 4.1.7 it divides by `f`. The inputs can be finite and nonzero when the respective divisor vanishes. The issue-16 replacements inherit this applicability gap. [Exact witnesses and scoped Lean proofs](docs/rubi-release.md#lean-verification-of-the-six-replacements)
+
 ## RUBI 4.5.2.1, source line 51, OSR rule 47
 
 The [released 4.17.3.0 edition](docs/rubi-release.md) contains the same residual at source cell 48, with an operational Star product. It has a separate fingerprint and skip record.
