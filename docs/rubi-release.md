@@ -38,9 +38,13 @@ John Verzani traced wrong SymJOSR answers on the RUBI test problems to six rules
 | Section | Release cell | Maintenance rule ID | Replacement |
 |---|---|---|---|
 | 5.3.2 | 21, 22 | 17, 18 | The residual integral keeps the pattern's `ArcTan[c x^n]` (resp. `ArcCot[c x^n]`); the source has `c x`. |
-| 4.3.9 | 25, 26 | 31, 32 | Swap the prefactors: `-g/e` for the substitution `u = Cot[d + e x]/g` and `g/e` for `u = Tan[d + e x]/g`. The source returns the negative of an antiderivative. |
-| 8.6 | 22 | 19 | `1/n Subst[Int[Gamma[p, d (a + b x)], x], x, Log[c x^n]]`; the source omits `Int`, as 8.1 cell 52 did (issue 12). |
+| 4.3.9 | 25, 26 | 31, 32 | Swap the prefactors: `-g/e` for the substitution `u = Cot[d + e x]/g` and `g/e` for `u = Tan[d + e x]/g`, and keep the reciprocal powers in the residual: `Subst[Int[(g x)^m (a + b (g x)^(-n) + c (g x)^(-2 n))^p/(1 + g^2 x^2), x], x, u]`. Where the inner tangent (resp. cotangent) is positive the source returns the negative of an antiderivative. |
+| 8.6 | 22 | 19 | `1/n Subst[Int[Gamma[p, d (a + b x)], x], x, Log[c x^n]]` with the added guard `NeQ[n, 0]`; the source omits `Int`, as 8.1 cell 52 did (issue 12), and admits `n = 0`, where `1/n` is undefined but the integrand is finite. |
 | 4.1.7 | 31 | 51 | `-ff/f (c Sin[e + f x])^m/(Sin[e + f x]^2)^(m/2) Subst[Int[(1 - ff^2 x^2)^((m + n - 1)/2) (a + b - b ff^2 x^2)^p, x], x, Cos[e + f x]/ff]`. Under `u = Cos[e + f x]/ff` the source's `(c ff u)^m` is `(c Cos[e + f x])^m`. |
+
+The source's 4.3.9 residual `(g x)^(m - 2 n p) (c + b (g x)^n + a (g x)^(2 n))^p` pulls `(g x)^(-2 n p)` out of the p-th power. That is valid only where the substitution variable is positive or `2 n p` is an even integer: in the review of PR 17, `a = c = e = m = 1`, `b = -1`, `d = 0`, `n = 2`, `p = 1/4` at `x = -π/4` gives integrand −1 for both rules, while the sign-corrected source residual differentiates to +1. Since `n` is even, `(g u)^(-n)` and `(g u)^(-2 n)` are exactly the powers of the inner function, so the replacement distributes no fractional power. The test keeps this counterexample as a regression and also checks points with a negative inner function and non-integer `m` and `p`.
+
+The 8.6 chain rule was checked in Lean by the reviewer on the real branch `x > 0`, `c > 0`, `n ≠ 0`, given a primitive of the residual integrand; the record states this domain. No Lean declaration is attached to the record yet.
 
 The 4.1.7 replacement follows the treatment of `(d Sin[e + f x])^m (a + b Sin[e + f x]^2)^p` in release cell 21 of the same section (maintenance rule 41). For odd `n`, `(Sin²)^((m + n - 1)/2) Sin = (Sin²)^(m/2) Sinⁿ`, and the extracted factor `(c Sin)^m/(Sin²)^(m/2)` is locally constant where `Sin[e + f x] ≠ 0`, with principal powers on either sign of the sine. `scripts/test_rubi_errata.py` evaluates both versions of each rule by the chain rule at explicit points, including points with negative sine and a negative `c` for 4.1.7: the replacements reproduce the integrand and the originals do not. These are numerical regression witnesses; no Lean certificate is attached to these records.
 

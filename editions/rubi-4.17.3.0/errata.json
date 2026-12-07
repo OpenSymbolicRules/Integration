@@ -3296,9 +3296,9 @@
     "source_revision": "f7fa0fd7bfacd326bc9e125473c5bad41cfad4e4",
     "source_cell": 25,
     "action": "replace",
-    "reason": "The substitution u = Cot[d + e x]/g has du/dx = -e (1 + g^2 u^2)/g, so the prefactor is -g/e; the source has g/e and returns the negative of an antiderivative.",
+    "reason": "The substitution u = Cot[d + e x]/g has du/dx = -e (1 + g^2 u^2)/g, so the prefactor is -g/e; the source has g/e and returns the negative of an antiderivative where Tan[d + e x] > 0. The residual keeps the reciprocal powers (g u)^(-n) and (g u)^(-2 n) inside the p-th power: since n is even they are exactly the powers of the inner function, so no fractional power is distributed over a negative base. Rewriting the integrand as (g u)^(m - 2 n p) (c + b (g u)^n + a (g u)^(2 n))^p, as the source does, fails where the inner function is negative unless 2 n p is an even integer.",
     "issue": "https://github.com/OpenSymbolicRules/Integration/issues/16",
-    "replacement_sha256": "da5253dbd0de46864714396ea272c2a89340c27440c10a90890c97fe21612e69",
+    "replacement_sha256": "61fe36dbcea26eb99db3974f3efbff12b3f52090fa3922f796cfddf5bdf03c63",
     "replacement": {
       "constraints": [
         [
@@ -3477,23 +3477,13 @@
                     "g",
                     "x"
                   ],
-                  [
-                    "Add",
-                    "m",
-                    [
-                      "Multiply",
-                      -1,
-                      2,
-                      "n",
-                      "p"
-                    ]
-                  ]
+                  "m"
                 ],
                 [
                   "Power",
                   [
                     "Add",
-                    "c",
+                    "a",
                     [
                       "Multiply",
                       "b",
@@ -3504,12 +3494,16 @@
                           "g",
                           "x"
                         ],
-                        "n"
+                        [
+                          "Multiply",
+                          -1,
+                          "n"
+                        ]
                       ]
                     ],
                     [
                       "Multiply",
-                      "a",
+                      "c",
                       [
                         "Power",
                         [
@@ -3519,6 +3513,7 @@
                         ],
                         [
                           "Multiply",
+                          -1,
                           2,
                           "n"
                         ]
@@ -3586,9 +3581,9 @@
     "source_revision": "f7fa0fd7bfacd326bc9e125473c5bad41cfad4e4",
     "source_cell": 26,
     "action": "replace",
-    "reason": "The substitution u = Tan[d + e x]/g has du/dx = e (1 + g^2 u^2)/g, so the prefactor is g/e; the source has -g/e and returns the negative of an antiderivative.",
+    "reason": "The substitution u = Tan[d + e x]/g has du/dx = e (1 + g^2 u^2)/g, so the prefactor is g/e; the source has -g/e and returns the negative of an antiderivative where Cot[d + e x] > 0. The residual keeps the reciprocal powers (g u)^(-n) and (g u)^(-2 n) inside the p-th power: since n is even they are exactly the powers of the inner function, so no fractional power is distributed over a negative base. Rewriting the integrand as (g u)^(m - 2 n p) (c + b (g u)^n + a (g u)^(2 n))^p, as the source does, fails where the inner function is negative unless 2 n p is an even integer.",
     "issue": "https://github.com/OpenSymbolicRules/Integration/issues/16",
-    "replacement_sha256": "2e0949665359aa7a8cf4e7d63ccfb45d02f80ca7ff95c007f80b6e403dba6ad8",
+    "replacement_sha256": "de15974b334f7fd5852581623c8eb643b79bfdef6c5c8809a7194feb5e71c7f6",
     "replacement": {
       "constraints": [
         [
@@ -3766,23 +3761,13 @@
                     "g",
                     "x"
                   ],
-                  [
-                    "Add",
-                    "m",
-                    [
-                      "Multiply",
-                      -1,
-                      2,
-                      "n",
-                      "p"
-                    ]
-                  ]
+                  "m"
                 ],
                 [
                   "Power",
                   [
                     "Add",
-                    "c",
+                    "a",
                     [
                       "Multiply",
                       "b",
@@ -3793,12 +3778,16 @@
                           "g",
                           "x"
                         ],
-                        "n"
+                        [
+                          "Multiply",
+                          -1,
+                          "n"
+                        ]
                       ]
                     ],
                     [
                       "Multiply",
-                      "a",
+                      "c",
                       [
                         "Power",
                         [
@@ -3808,6 +3797,7 @@
                         ],
                         [
                           "Multiply",
+                          -1,
                           2,
                           "n"
                         ]
@@ -3875,9 +3865,9 @@
     "source_revision": "f7fa0fd7bfacd326bc9e125473c5bad41cfad4e4",
     "source_cell": 22,
     "action": "replace",
-    "reason": "The residual integral is missing. For Gamma[p, d (a + b Log[c x^n])]/x the substitution u = Log[c x^n] leaves Int[Gamma[p, d (a + b u)], u]/n; the source substitutes Log[c x^n] into the integrand itself, whose derivative is not the integrand.",
+    "reason": "The residual integral is missing. For Gamma[p, d (a + b Log[c x^n])]/x the substitution u = Log[c x^n] leaves Int[Gamma[p, d (a + b u)], u]/n; the source substitutes Log[c x^n] into the integrand itself, whose derivative is not the integrand. The coefficient 1/n also requires NeQ[n, 0], which the replacement adds; at n = 0 the integrand Gamma[p, d (a + b Log[c])]/x is finite. A Lean proof of the chain rule covers the real branch x > 0, c > 0, n != 0 with a primitive of the residual integrand.",
     "issue": "https://github.com/OpenSymbolicRules/Integration/issues/16",
-    "replacement_sha256": "9d0619a3d8a8c12c0a68be28f3bee18a19ed6879cf8f5743ec4b4789776a6527",
+    "replacement_sha256": "422eb6f6cfb07277215272271f4c2b8ed485befc83eab96a264dc17753f211f7",
     "replacement": {
       "constraints": [
         [
@@ -3892,6 +3882,11 @@
             "p"
           ],
           "x"
+        ],
+        [
+          "NeQ",
+          "n",
+          0
         ]
       ],
       "pattern": [

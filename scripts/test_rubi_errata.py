@@ -7,6 +7,7 @@ Each record names a shipped rule by file identity, local ID and payload digest
 and gives its replacement. These tests check that the records still match the
 shipped rules, and evaluate the original and the corrected rules at explicit
 points: the original disagrees with its integrand, the replacement agrees."""
+import copy
 import hashlib
 import json
 import math
@@ -332,21 +333,52 @@ class Issue16Witness(unittest.TestCase):
                     self.assertGreater(abs(self.chain(rule["result"], env, funcs, x) - target), 1e-3)
                     self.assertAlmostEqual(self.chain(item["replacement"]["result"], env, funcs, x), target)
 
-    def test_cotangent_and_tangent_substitution_signs(self):
-        # g = FreeFactors[Cot[d + e x], x] = 1; d + e x stays in (0, π/2).
-        env = dict(a=1.0, b=0.5, c=2.0, d=0.3, e=1.2, m=3, n=2, n2=4, p=0.5, g=1)
+    def flipped(self, result):
+        """The source result with the opposite prefactor sign: the first revision of PR 17."""
+        head, local, body = copy.deepcopy(result)
+        coef = body[1] if body[0] == "Star" else body
+        if coef[1] == -1:
+            del coef[1]
+        else:
+            coef.insert(1, -1)
+        return [head, local, body]
+
+    def assertClose(self, value, target):
+        self.assertLess(abs(value - target), 1e-6 * max(1, abs(target)))
+
+    def test_cotangent_and_tangent_substitutions(self):
+        # g = FreeFactors[Cot[d + e x], x] = 1. Non-integer m and p; the inner tan (resp. cot)
+        # is positive at the first point and negative at the other two, where Python's pow
+        # takes the principal branch.
+        env = dict(a=0.7, b=0.4, c=1.3, d=0.3, e=1.2, m=0.6, n=2, n2=4, p=1 / 3, g=1)
         for item in self.cases("4.3.9"):
             with self.subTest(item=(item["rule_id"], item["source_revision"])):
                 _, rule = shipped(item)
                 self.assertEqual(rule["constraints"], item["replacement"]["constraints"])
                 for payload in (rule, item["replacement"]):
                     self.assertEqual(payload["result"][1][1][:2], ["Set", "g"])
-                for x in (0.2, 0.6, 1.0):
+                inner = self.trig["tan" if item["rule_id"] in (25, 31) else "cot"]
+                for x in (0.4, -0.9, 1.8):
                     target = evaluate(rule["pattern"][1], {**env, "x": x}, self.trig)
-                    # The source returns the negative of an antiderivative.
-                    self.assertAlmostEqual(self.chain(rule["result"][2], env, self.trig, x) / target, -1, places=6)
-                    self.assertAlmostEqual(self.chain(item["replacement"]["result"][2], env, self.trig, x) / target,
-                                           1, places=6)
+                    self.assertEqual(inner(env["d"] + env["e"] * x) > 0, x == 0.4)
+                    self.assertGreater(abs(self.chain(rule["result"][2], env, self.trig, x) - target), 1e-3)
+                    self.assertClose(self.chain(item["replacement"]["result"][2], env, self.trig, x), target)
+                    if x == 0.4:
+                        # Where the inner function is positive the source is off by its sign only.
+                        self.assertClose(self.chain(rule["result"][2], env, self.trig, x), -target)
+
+    def test_reciprocal_powers_stay_inside(self):
+        # The PR 17 review counterexample: tan = cot = -1, so the integrand is -1, and
+        # m - 2 n p = 0. With the extracted power the sign-corrected rule gives +1.
+        env = dict(a=1, b=-1, c=1, d=0, e=1, m=1, n=2, n2=4, p=0.25, g=1)
+        x = -math.pi / 4
+        for item in self.cases("4.3.9"):
+            with self.subTest(item=(item["rule_id"], item["source_revision"])):
+                _, rule = shipped(item)
+                target = evaluate(rule["pattern"][1], {**env, "x": x}, self.trig)
+                self.assertAlmostEqual(target, -1)
+                self.assertAlmostEqual(self.chain(self.flipped(rule["result"])[2], env, self.trig, x), 1, places=6)
+                self.assertAlmostEqual(self.chain(item["replacement"]["result"][2], env, self.trig, x), -1, places=6)
 
     def test_gamma_residual_integral(self):
         # Gamma[2, z] = (1 + z) e^-z is the upper incomplete gamma function of order 2.
@@ -358,7 +390,7 @@ class Issue16Witness(unittest.TestCase):
         for item in self.cases("8.6", 2):
             with self.subTest(revision=item["source_revision"]):
                 _, rule = shipped(item)
-                self.assertEqual(rule["constraints"], item["replacement"]["constraints"])
+                self.assertEqual(item["replacement"]["constraints"], rule["constraints"] + [["NeQ", "n", 0]])
                 factors, subst = split_product(rule["result"])
                 self.assertEqual((subst[0], subst[1][0]), ("Subst", "Gamma"))
                 coef = math.prod(evaluate(f, env, funcs) for f in factors)
@@ -367,6 +399,18 @@ class Issue16Witness(unittest.TestCase):
                     target = evaluate(rule["pattern"][1], {**env, "x": x}, funcs)
                     self.assertGreater(abs(derivative(original, x) - target), 1e-3)
                     self.assertAlmostEqual(self.chain(item["replacement"]["result"], env, funcs, x), target, places=6)
+
+    def test_gamma_guard_rejects_n_zero(self):
+        # 1/n is undefined at n = 0, where the integrand Gamma[p, d (a + b Log[c])]/x is finite.
+        for item in self.cases("8.6", 2):
+            with self.subTest(revision=item["source_revision"]):
+                _, rule = shipped(item)
+                for n, admitted in ((0, False), (2, True), (-1.5, True)):
+                    env = dict(a=1, b=1, c=1, d=1, p=1, n=n)
+                    rejects = lambda constraints: any(
+                        k[0] == "NeQ" and evaluate(k[1], env, {}) == evaluate(k[2], env, {}) for k in constraints)
+                    self.assertFalse(rejects(rule["constraints"]))
+                    self.assertEqual(rejects(item["replacement"]["constraints"]), not admitted)
 
     def test_sine_power_under_cosine_substitution(self):
         # ff = FreeFactors[Cos[e + f x], x] = 1. Python's pow takes the principal branch for a
