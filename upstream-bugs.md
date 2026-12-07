@@ -1,5 +1,9 @@
 # Upstream bugs
 
+## Rubi 4.17.3.0 unbound symbol in eight rules
+
+John Verzani reported four algebraic guards and four trigonometric results containing an unbound `u`. Both release `f7fa0fd` and maintenance revision `61e9c18` contain them. The algebraic replacements preserve the dispatch of the unassigned Rubi symbol. The residual replacements remove an extraneous multiplier. See the [edition addresses, applicability and witnesses](docs/rubi-release.md#unbound-symbol-in-eight-rubi-rules) and [original report](https://github.com/OpenSymbolicRules/Integration/issues/15).
+
 ## RUBI 4.5.2.1, source line 51, OSR rule 47
 
 The [released 4.17.3.0 edition](docs/rubi-release.md) contains the same residual at source cell 48, with an operational Star product. It has a separate fingerprint and skip record.

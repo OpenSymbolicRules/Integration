@@ -81,9 +81,61 @@ class ErrataRecords(unittest.TestCase):
                     self.assertEqual(item["source_revision"], RELEASE)
                     self.assertIsInstance(item["source_cell"], int)
                 seen.add((item["section"], item["source_revision"]))
-        # Seven corrected rules, each in both lineages.
-        self.assertEqual(len(replacements()), 14)
-        self.assertEqual(len(seen), 12)
+        # Fifteen replacements in each source lineage.
+        self.assertEqual(len(replacements()), 30)
+        self.assertEqual(len(seen), 18)
+
+
+class UnboundUWitness(unittest.TestCase):
+    def cases(self, revision, section):
+        return {r["rule_id"]: r for r in replacements() if r["source_revision"] == revision
+                and r["section"] == section and r["issue"].endswith("/15")}
+
+    def test_literal_private_symbol_in_guards(self):
+        for revision, first in ((COMPAT, 86), (RELEASE, 30)):
+            cases = self.cases(revision, "1.4.1")
+            self.assertEqual(set(cases), set(range(first, first + 4)))
+            for ordinal, item in sorted(cases.items()):
+                with self.subTest(revision=revision, rule=ordinal):
+                    _, original = shipped(item)
+                    new = item["replacement"]
+                    prefix, last = original["constraints"][:-1], original["constraints"][-1]
+                    if ordinal == first:
+                        self.assertEqual(last, ["Or", ["ILtQ", "p", 0], ["Not", ["PolyQ", "u", "x"]]])
+                        self.assertEqual(new["constraints"], prefix + [["ILtQ", "p", 0]])
+                    else:
+                        self.assertEqual(last, ["Not", ["And", ["EqQ", "p", 1], ["EqQ", "u", 1]]])
+                        self.assertEqual(new["constraints"], prefix)
+                    self.assertEqual(new["result"], original["result"])
+                    self.assertNotIn('"u"', json.dumps(new))
+
+    def test_unweighted_trig_residual(self):
+        funcs = {"sin": math.sin, "cos": math.cos, "sec": lambda x: 1 / math.cos(x),
+                 "csc": lambda x: 1 / math.sin(x)}
+        funcs.update({name.title(): fn for name, fn in funcs.items()})
+        for revision in (COMPAT, RELEASE):
+            for section in ("4.1.9", "4.5.9"):
+                cases = self.cases(revision, section)
+                self.assertEqual(set(cases), {3, 4})
+                for ordinal, item in cases.items():
+                    with self.subTest(revision=revision, section=section, rule=ordinal):
+                        _, original = shipped(item)
+                        new = item["replacement"]
+                        self.assertEqual(new["constraints"], original["constraints"])
+                        *factors, residual = original["result"]
+                        head, weight, body = residual[1]
+                        self.assertEqual((residual[0], residual[2], head, weight), ("Int", "x", "Multiply", "u"))
+                        self.assertEqual(new["result"], [*factors, ["Int", body, "x"]])
+                        # a=c=1, b=2, p=1/2: on (0, pi/2) the extracted factor is 1/2.
+                        for x in (0.25, 0.75, 1.25):
+                            env = dict(a=1, b=2, c=1, n=1, n2=2, d=0, e=1, p=0.5, x=x)
+                            target = evaluate(new["pattern"][1], env, funcs)
+                            factor = math.prod(evaluate(f, env, funcs) for f in factors[1:])
+                            self.assertAlmostEqual(factor, 0.5)
+                            self.assertAlmostEqual(factor * evaluate(body, env, funcs), target)
+                            self.assertAlmostEqual(factor * evaluate(residual[1], {**env, "u": 3}, funcs),
+                                                   3 * target)
+                            self.assertGreater(target, 0)
 
 
 class EnabledDerivativeRules(unittest.TestCase):
