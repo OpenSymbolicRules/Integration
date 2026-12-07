@@ -321,6 +321,22 @@ class Issue16Witness(unittest.TestCase):
         U = lambda y: evaluate(last[3], {**env, "x": y}, funcs)
         return coef(x) * evaluate(last[1][1], {**env, "x": U(x)}, funcs) * derivative(U, x)
 
+    def test_scoped_lean_evidence_matches_reviewed_replacements(self):
+        evidence = json.loads((ROOT / "verification/RubiErrata16.json").read_text())
+        reviewed = []
+        for group in evidence:
+            lean = (ROOT / "verification" / group["file"]).read_text()
+            theorem = group["theorem"]
+            self.assertIn(f"theorem {theorem} ", lean)
+            self.assertIn(f"#print axioms {theorem}\n", lean)
+            for record in group["records"]:
+                reviewed.append((record["revision"], group["section"], record["id"],
+                                 record["replacement_sha256"]))
+        expected = [(r["source_revision"], r["section"], r["rule_id"], digest(r["replacement"]))
+                    for r in replacements() if r["issue"].endswith("/16")]
+        self.assertEqual(len(expected), 12)
+        self.assertCountEqual(reviewed, expected)
+
     def test_arctan_keeps_the_power(self):
         funcs = {"Atan": math.atan, "Acot": lambda z: math.atan(1 / z)}
         env = dict(a=0.5, b=1.2, c=0.8, d=1.7, m=1.5, n=2, p=2)

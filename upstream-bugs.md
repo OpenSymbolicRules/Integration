@@ -12,6 +12,8 @@ John Verzani traced 17 wrong SymJOSR answers on the RUBI test problems to six ru
 [8.6 line 25](https://github.com/RuleBasedIntegration/Rubi/blob/61e9c18ea248061cd83c67882f7c91a73cef912d/Rubi/IntegrationRules/8%20Special%20functions/8.6%20Gamma%20functions.m#L25) ·
 [4.1.7 line 34](https://github.com/RuleBasedIntegration/Rubi/blob/61e9c18ea248061cd83c67882f7c91a73cef912d/Rubi/IntegrationRules/4%20Trig%20functions/4.1%20Sine/4.1.7%20(d%20trig)%5Em%20(a%2Bb%20(c%20sin)%5En)%5Ep.m#L34)
 
+Both pinned revisions also allow zero angular slope in these guards. In 4.3.9 the substitution divides by `e`, and in 4.1.7 it divides by `f`. The inputs can be finite and nonzero when the respective divisor vanishes. The issue-16 replacements inherit this applicability gap. [Exact witnesses and scoped Lean proofs](docs/rubi-release.md#lean-verification-of-the-six-replacements)
+
 ## RUBI 4.5.2.1, source line 51, OSR rule 47
 
 The [released 4.17.3.0 edition](docs/rubi-release.md) contains the same residual at source cell 48, with an operational Star product. It has a separate fingerprint and skip record.

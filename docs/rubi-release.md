@@ -33,7 +33,7 @@ The four trigonometric replacements retain the unweighted pattern. Write `t` for
 
 ## Six incorrect substitutions (issue 16)
 
-John Verzani traced wrong SymJOSR answers on the RUBI test problems to six rules whose results do not differentiate back to their integrands. The maintenance revision `61e9c18` (lines 24–25, 28–29, 25 and 34 of the respective files) and the release `f7fa0fd` state them identically. Each record replaces the result and keeps the pattern and conditions. [Integration issue 16](https://github.com/OpenSymbolicRules/Integration/issues/16)
+John Verzani traced wrong SymJOSR answers on the RUBI test problems to six rules whose results do not differentiate back to their integrands. The maintenance revision `61e9c18` (lines 24–25, 28–29, 25 and 34 of the respective files) and the release `f7fa0fd` state them identically. Each record replaces the result and keeps the source pattern. The Gamma replacement also appends a nonzero guard. [Integration issue 16](https://github.com/OpenSymbolicRules/Integration/issues/16)
 
 | Section | Release cell | Maintenance rule ID | Replacement |
 |---|---|---|---|
@@ -44,9 +44,22 @@ John Verzani traced wrong SymJOSR answers on the RUBI test problems to six rules
 
 The source's 4.3.9 residual `(g x)^(m - 2 n p) (c + b (g x)^n + a (g x)^(2 n))^p` pulls `(g x)^(-2 n p)` out of the p-th power. That is valid only where the substitution variable is positive or `2 n p` is an even integer: in the review of PR 17, `a = c = e = m = 1`, `b = -1`, `d = 0`, `n = 2`, `p = 1/4` at `x = -π/4` gives integrand −1 for both rules, while the sign-corrected source residual differentiates to +1. Since `n` is even, `(g u)^(-n)` and `(g u)^(-2 n)` are exactly the powers of the inner function, so the replacement distributes no fractional power. The test keeps this counterexample as a regression and also checks points with a negative inner function and non-integer `m` and `p`.
 
-The 8.6 chain rule was checked in Lean by the reviewer on the real branch `x > 0`, `c > 0`, `n ≠ 0`, given a primitive of the residual integrand; the record states this domain. No Lean declaration is attached to the record yet.
+The 4.1.7 replacement follows the treatment of `(d Sin[e + f x])^m (a + b Sin[e + f x]^2)^p` in release cell 21 of the same section (maintenance rule 41). For odd `n`, `(Sin²)^((m + n - 1)/2) Sin = (Sin²)^(m/2) Sinⁿ`, and the extracted factor `(c Sin)^m/(Sin²)^(m/2)` is locally constant where `Sin[e + f x] ≠ 0`, with principal powers on either sign of the sine. `scripts/test_rubi_errata.py` evaluates both versions of each rule by the chain rule at explicit points, including points with negative sine and a negative `c` for 4.1.7: the replacements reproduce the integrand and the originals do not. The numerical tests exercise individual applications. The following Lean theorems establish identities on explicit domains.
 
-The 4.1.7 replacement follows the treatment of `(d Sin[e + f x])^m (a + b Sin[e + f x]^2)^p` in release cell 21 of the same section (maintenance rule 41). For odd `n`, `(Sin²)^((m + n - 1)/2) Sin = (Sin²)^(m/2) Sinⁿ`, and the extracted factor `(c Sin)^m/(Sin²)^(m/2)` is locally constant where `Sin[e + f x] ≠ 0`, with principal powers on either sign of the sine. `scripts/test_rubi_errata.py` evaluates both versions of each rule by the chain rule at explicit points, including points with negative sine and a negative `c` for 4.1.7: the replacements reproduce the integrand and the originals do not. These are numerical regression witnesses; no Lean certificate is attached to these records.
+### Lean verification of the six replacements
+
+The [evidence index](../verification/RubiErrata16.json) binds the five declarations to the twelve reviewed replacement payloads, one per rule and edition. A regression test compares the SHA-256 of each live replacement against this index. The theorems represent an indefinite integral by a function whose derivative at the substitution point equals the residual integrand. The integration parameter is real throughout.
+
+| Section and maintenance IDs | Lean declaration in namespace `PR17` | Domain proved |
+|---|---|---|
+| 4.3.9 #31, #32 | [cotSubstitution and tanSubstitution](../verification/RubiErrata16ReciprocalSubstitutions.lean) | Real slope `e ≠ 0`, real extracted factor `g ≠ 0`, and sine and cosine nonzero at the point. Both signs of the substitution coordinate are covered, with complex coefficients and principal complex powers. The reciprocal identities hold for every integer `n`, including all source-admissible even integers. |
+| 5.3.2 #17, #18 | [inverseTrigFactor](../verification/RubiErrata16PowerSubstitutions.lean) | `x ≠ 0`, `d ≠ 0`, both signs of real `x`, principal complex powers. The proof works for the same function on both sides, so it specializes independently to ArcTan and ArcCot without assuming a derivative or a branch identity for either. Set `j = IntPart(m)` and the remainder is `m − j`. |
+| 4.1.7 #51 | [sineSubstitution](../verification/RubiErrata16PowerSubstitutions.lean) | `f ≠ 0`, real `ff ≠ 0`, `c ≠ 0`, and nonzero sine of either sign. The theorem uses `n = 2k + 1` for any integer `k` and locally constant extraction with principal complex powers. |
+| 8.6 #19 | [logarithmic_substitution](../verification/RubiErrata16GammaSubstitution.lean) | `x > 0`, `c > 0`, `n ≠ 0`, and a primitive of the residual integrand. Specialize the real-valued function to upper incomplete gamma at a fixed real order on its real domain. |
+
+**Application boundaries.** The nonzero slope is necessary for the displayed coefficients. For 4.3.9 take `d = π/4, e = 0, a = c = m = p = 1, b = −1, n = 2, n2 = 4`. Both source integrands equal 1 and satisfy the guards; the replacement asks for division by zero. For 4.1.7 take `e = π/4, f = 0, a = b = c = m = n = p = 1`. The integrand equals 3/4 and the coefficient divides by zero. These examples concern the serialized rules; an engine may simplify constant angles before matching. Consumers must establish the denominator and branch conditions before applying a replacement. The 8.6 replacement explicitly guards its scalar divisor `n`.
+
+The substitutions use the value of `FreeFactors` as a nonzero constant independent of the integration variable. Hosts must check this property for their implementation. Holomorphic differentiation with a complex independent variable and the behavior of a CAS matcher are outside these theorems. The issue-16 errata and their scoped proofs are separate from the generated v1 proof catalogue.
 
 ## Reproduce the released edition
 
