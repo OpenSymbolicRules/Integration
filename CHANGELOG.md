@@ -30,6 +30,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is distributed under a GPL license any more.
 
 ### Added
+- Record the unary sign guard for Rubi 4.1.10 rule 5 in both editions, with branch-selection regressions and a local derivative theorem for the two Chi substitutions (issue #18).
+- Add hash-linked Lean evidence and domain qualifications for all six issue-16 replacements in both Rubi editions.
+- Correct six Rubi rules through replacement errata in both lineages (issue #16): the lost exponent of `ArcTan[c x^n]` and `ArcCot[c x^n]` in 5.3.2 #17 and #18, the swapped substitution signs of 4.3.9 #31 and #32 (whose residual now keeps the reciprocal powers inside the fractional power), the missing residual `Int` of 8.6 #19 (with an added `NeQ[n, 0]` guard), and the cosine power that replaces `(c Sin[e + f x])^m` in 4.1.7 #51. The shipped rule files keep the source text; numerical witnesses check each original and replacement.
+- Record edition-specific errata for eight Rubi rules with an unbound `u` (issue #15). Four replacements preserve algebraic guard behavior and four correct trigonometric residual integrals.
+
+- Record six RUBI 4.17.3.0 source cells with real counterexamples and five guard-strengthened variants with real proofs. The quarter-turn sine variant is also certified over the complex numbers.
+- Synchronize v1 with Verification report `66b6307e…` for Lean `38a01a7`.
+  The catalogue gains 34 original RUBI 4.17.3.0 cells and five guarded
+  variants. Of the 39 new entries, 18 carry explicit empty-domain findings
+  on the real carrier. Exports include 4,088 entries.
+- Publish v1 artifacts from Verification report `af53f705…`: 10 more rules
+  proved over ℂ with the principal square root (4049 rules, 1761 proved over
+  ℝ, 742 over ℂ).
+- Publish v1 artifacts from Verification report `1340fb73…`: 6 more rules
+  proved over ℂ with the principal square root (4049 rules, 1761 proved over
+  ℝ, 732 over ℂ).
+- Publish v1 artifacts from Verification report `d3321b5c…`: `arith1#root`
+  (index 2) is interpreted over ℂ as the principal square root off its branch
+  cut (provisional mapping for 380 more rules), and 15 rules are proved over ℂ
+  (4049 rules, 1761 proved over ℝ, 726 over ℂ).
+- Publish v1 artifacts from Verification report `2927d53f…`: `sec`, `csc`,
+  `sech` and `csch` are interpreted over ℂ as in the CMP (reviewed mapping
+  for 123 more rules), 4.5.2.1 #11 and #12 are proved over ℂ, and 8 rules
+  move from unsupported to unproved over ℂ (4049 rules, 1761 proved over ℝ,
+  711 over ℂ).
+- Publish v1 artifacts from Verification report `d6b812c5…`: 14 corrected
+  variants of refuted rules (restated residuals for 5.1.4 and 7.1.4/7.2.4, a
+  closed form for 4.7.9 #79, sign corrections for the release rules 7.3.7 #20
+  and #22), proved over ℝ (4049 rules, 1761 proved over ℝ, 709 over ℂ).
 - Publish v1 artifacts from Verification report `f96b2f1c…`: 16 descendants
   of strengthened variants refuted over ℂ, proved over ℂ and ℝ (4035 rules,
   1747 proved over ℝ, 708 over ℂ).
@@ -179,6 +208,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   variants, with optional per-entry theorem evidence.
 
 ### Fixed
+
+- Reject the unmapped RUBI constant `ImaginaryI` during source-faithfulness checks and report its source address. The regenerated catalogue retains all three affected cells in the migration report.
 - Specify the supported real domain of the two-coordinate OpenMath interpretation and document the 19 Rubi fixtures with explicitly imaginary coordinates.
 - Reject a unary/binary arctangent mismatch when checking the fidelity of a v1 translation against a v0.1 source file.
 - Distinguish unary arctangent from the two-coordinate angle in both Rubi profiles, the Maxima supplement and 69 benchmark cases. Declare the horizontal-first `Atan2` extension and regenerate the fixture fingerprints.

@@ -7,6 +7,8 @@ Each record names a shipped rule by file identity, local ID and payload digest
 and gives its replacement. These tests check that the records still match the
 shipped rules, and evaluate the original and the corrected rules at explicit
 points: the original disagrees with its integrand, the replacement agrees."""
+import copy
+import cmath
 import hashlib
 import json
 import math
@@ -81,9 +83,94 @@ class ErrataRecords(unittest.TestCase):
                     self.assertEqual(item["source_revision"], RELEASE)
                     self.assertIsInstance(item["source_cell"], int)
                 seen.add((item["section"], item["source_revision"]))
-        # Seven corrected rules, each in both lineages.
-        self.assertEqual(len(replacements()), 14)
-        self.assertEqual(len(seen), 12)
+        # Twenty-two replacements in each source lineage.
+        self.assertEqual(len(replacements()), 44)
+        self.assertEqual(len(seen), 28)
+
+
+class CoshIntegralGuard(unittest.TestCase):
+    def test_unary_sign_guard_and_fallback(self):
+        fixes = [r for r in replacements() if r["issue"].endswith("/18")]
+        self.assertCountEqual([(r["source_revision"], r["section"], r["rule_id"]) for r in fixes],
+                              [(COMPAT, "4.1.10", 5), (RELEASE, "4.1.10", 5)])
+        for item in fixes:
+            doc, original = shipped(item)
+            rules = doc["rules"]
+            sibling = rules[rules.index(original) + 1]
+            new = item["replacement"]
+            self.assertEqual((sibling["id"], sibling["pattern"]), (6, new["pattern"]))
+            self.assertEqual(sibling["constraints"], original["constraints"][:-1])
+            self.assertEqual(new["result"], original["result"])
+            sign_arg = ["Multiply", "c", "f", "fz", ["Power", "d", -1]]
+            self.assertEqual(original["constraints"][-1], ["NegQ", sign_arg, 0])
+            self.assertEqual(new["constraints"], sibling["constraints"] + [["NegQ", sign_arg]])
+            # On real numeric arguments only, Rubi's NegQ is strict negativity.
+            # For these small complex arguments the Chi series converges rapidly.
+            def chi(z):
+                return cmath.log(z) + sum(z**(2*k) / (2*k * math.factorial(2*k))
+                                          for k in range(1, 21))
+            funcs = dict(NegQ=lambda q: q < 0, CoshIntegral=chi, EqQ=lambda a, b: abs(a-b) < 1e-12,
+                         Complex=complex, sin=cmath.sin)
+            for c in (-2, 0, 2):
+                env = dict(d=1, f=1, fz=1, c=c, e=math.pi/2 + c*1j, Pi=math.pi,
+                           ImaginaryI=1j, x=0.5j)
+                self.assertTrue(evaluate(new["constraints"][1], env, funcs))
+                self.assertEqual(evaluate(new["constraints"][-1], env, funcs), c < 0)
+                chosen = new if c < 0 else sibling
+                value = derivative(lambda x: evaluate(chosen["result"], {**env, "x": x}, funcs), env["x"])
+                self.assertAlmostEqual(value, evaluate(new["pattern"][1], env, funcs), places=7)
+
+
+class UnboundUWitness(unittest.TestCase):
+    def cases(self, revision, section):
+        return {r["rule_id"]: r for r in replacements() if r["source_revision"] == revision
+                and r["section"] == section and r["issue"].endswith("/15")}
+
+    def test_literal_private_symbol_in_guards(self):
+        for revision, first in ((COMPAT, 86), (RELEASE, 30)):
+            cases = self.cases(revision, "1.4.1")
+            self.assertEqual(set(cases), set(range(first, first + 4)))
+            for ordinal, item in sorted(cases.items()):
+                with self.subTest(revision=revision, rule=ordinal):
+                    _, original = shipped(item)
+                    new = item["replacement"]
+                    prefix, last = original["constraints"][:-1], original["constraints"][-1]
+                    if ordinal == first:
+                        self.assertEqual(last, ["Or", ["ILtQ", "p", 0], ["Not", ["PolyQ", "u", "x"]]])
+                        self.assertEqual(new["constraints"], prefix + [["ILtQ", "p", 0]])
+                    else:
+                        self.assertEqual(last, ["Not", ["And", ["EqQ", "p", 1], ["EqQ", "u", 1]]])
+                        self.assertEqual(new["constraints"], prefix)
+                    self.assertEqual(new["result"], original["result"])
+                    self.assertNotIn('"u"', json.dumps(new))
+
+    def test_unweighted_trig_residual(self):
+        funcs = {"sin": math.sin, "cos": math.cos, "sec": lambda x: 1 / math.cos(x),
+                 "csc": lambda x: 1 / math.sin(x)}
+        funcs.update({name.title(): fn for name, fn in funcs.items()})
+        for revision in (COMPAT, RELEASE):
+            for section in ("4.1.9", "4.5.9"):
+                cases = self.cases(revision, section)
+                self.assertEqual(set(cases), {3, 4})
+                for ordinal, item in cases.items():
+                    with self.subTest(revision=revision, section=section, rule=ordinal):
+                        _, original = shipped(item)
+                        new = item["replacement"]
+                        self.assertEqual(new["constraints"], original["constraints"])
+                        *factors, residual = original["result"]
+                        head, weight, body = residual[1]
+                        self.assertEqual((residual[0], residual[2], head, weight), ("Int", "x", "Multiply", "u"))
+                        self.assertEqual(new["result"], [*factors, ["Int", body, "x"]])
+                        # a=c=1, b=2, p=1/2: on (0, pi/2) the extracted factor is 1/2.
+                        for x in (0.25, 0.75, 1.25):
+                            env = dict(a=1, b=2, c=1, n=1, n2=2, d=0, e=1, p=0.5, x=x)
+                            target = evaluate(new["pattern"][1], env, funcs)
+                            factor = math.prod(evaluate(f, env, funcs) for f in factors[1:])
+                            self.assertAlmostEqual(factor, 0.5)
+                            self.assertAlmostEqual(factor * evaluate(body, env, funcs), target)
+                            self.assertAlmostEqual(factor * evaluate(residual[1], {**env, "u": 3}, funcs),
+                                                   3 * target)
+                            self.assertGreater(target, 0)
 
 
 class EnabledDerivativeRules(unittest.TestCase):
@@ -233,6 +320,166 @@ class ProportionalSubstitutionWitness(unittest.TestCase):
                 self.check(item, {**base, "f": 2.0, "g": 3.0, "h": 1.0}, holds=False)
                 # The corrected condition e g = d h holds: the rewrite is an identity.
                 self.check(item, {**base, "f": 0.9, "g": 2.0, "h": 3.0}, holds=True)
+
+
+def split_product(expr):
+    """Coefficient factors and last operand of a Multiply, or of a release Star."""
+    if expr[0] == "Star":
+        return [expr[1]], expr[2]
+    assert expr[0] == "Multiply"
+    return expr[1:-1], expr[-1]
+
+
+class Issue16Witness(unittest.TestCase):
+    """5.3.2 #17-#18, 4.3.9 #31-#32, 8.6 #19 and 4.1.7 #51 (issue #16), in both lineages.
+
+    Each rule returns coef * Int[body, x], or coef * Subst[Int[body, x], x, U], with coef
+    locally constant, so its derivative is coef * body (resp. coef * body(U) U')."""
+
+    trig = {"sin": math.sin, "cos": math.cos, "tan": math.tan, "cot": lambda x: 1 / math.tan(x)}
+    trig.update({name.title(): fn for name, fn in trig.items()})
+
+    def cases(self, section, count=4):
+        items = [r for r in replacements() if r["section"] == section and r["issue"].endswith("/16")]
+        self.assertEqual(sorted(r["source_revision"] for r in items), sorted([COMPAT, RELEASE] * (count // 2)))
+        return items
+
+    def chain(self, result, env, funcs, x):
+        """coef(x) and the derivative of the result at x, given that Int[body, x]' = body."""
+        factors, last = split_product(result)
+        coef = lambda y: math.prod(evaluate(f, {**env, "x": y}, funcs) for f in factors)
+        self.assertAlmostEqual(derivative(coef, x), 0, places=6)
+        if last[0] == "Int":
+            return coef(x) * evaluate(last[1], {**env, "x": x}, funcs)
+        self.assertEqual((last[0], last[1][0], last[1][2], last[2]), ("Subst", "Int", "x", "x"))
+        U = lambda y: evaluate(last[3], {**env, "x": y}, funcs)
+        return coef(x) * evaluate(last[1][1], {**env, "x": U(x)}, funcs) * derivative(U, x)
+
+    def test_scoped_lean_evidence_matches_reviewed_replacements(self):
+        evidence = json.loads((ROOT / "verification/RubiErrata16.json").read_text())
+        reviewed = []
+        for group in evidence:
+            lean = (ROOT / "verification" / group["file"]).read_text()
+            theorem = group["theorem"]
+            self.assertIn(f"theorem {theorem} ", lean)
+            self.assertIn(f"#print axioms {theorem}\n", lean)
+            for record in group["records"]:
+                reviewed.append((record["revision"], group["section"], record["id"],
+                                 record["replacement_sha256"]))
+        expected = [(r["source_revision"], r["section"], r["rule_id"], digest(r["replacement"]))
+                    for r in replacements() if r["issue"].endswith("/16")]
+        self.assertEqual(len(expected), 12)
+        self.assertCountEqual(reviewed, expected)
+
+    def test_arctan_keeps_the_power(self):
+        funcs = {"Atan": math.atan, "Acot": lambda z: math.atan(1 / z)}
+        env = dict(a=0.5, b=1.2, c=0.8, d=1.7, m=1.5, n=2, p=2)
+        for item in self.cases("5.3.2"):
+            with self.subTest(item=(item["rule_id"], item["source_revision"])):
+                _, rule = shipped(item)
+                self.assertEqual(rule["constraints"], item["replacement"]["constraints"])
+                for x in (0.4, 0.9, 1.6):
+                    target = evaluate(rule["pattern"][1], {**env, "x": x}, funcs)
+                    self.assertGreater(abs(self.chain(rule["result"], env, funcs, x) - target), 1e-3)
+                    self.assertAlmostEqual(self.chain(item["replacement"]["result"], env, funcs, x), target)
+
+    def flipped(self, result):
+        """The source result with the opposite prefactor sign: the first revision of PR 17."""
+        head, local, body = copy.deepcopy(result)
+        coef = body[1] if body[0] == "Star" else body
+        if coef[1] == -1:
+            del coef[1]
+        else:
+            coef.insert(1, -1)
+        return [head, local, body]
+
+    def assertClose(self, value, target):
+        self.assertLess(abs(value - target), 1e-6 * max(1, abs(target)))
+
+    def test_cotangent_and_tangent_substitutions(self):
+        # g = FreeFactors[Cot[d + e x], x] = 1. Non-integer m and p; the inner tan (resp. cot)
+        # is positive at the first point and negative at the other two, where Python's pow
+        # takes the principal branch.
+        env = dict(a=0.7, b=0.4, c=1.3, d=0.3, e=1.2, m=0.6, n=2, n2=4, p=1 / 3, g=1)
+        for item in self.cases("4.3.9"):
+            with self.subTest(item=(item["rule_id"], item["source_revision"])):
+                _, rule = shipped(item)
+                self.assertEqual(rule["constraints"], item["replacement"]["constraints"])
+                for payload in (rule, item["replacement"]):
+                    self.assertEqual(payload["result"][1][1][:2], ["Set", "g"])
+                inner = self.trig["tan" if item["rule_id"] in (25, 31) else "cot"]
+                for x in (0.4, -0.9, 1.8):
+                    target = evaluate(rule["pattern"][1], {**env, "x": x}, self.trig)
+                    self.assertEqual(inner(env["d"] + env["e"] * x) > 0, x == 0.4)
+                    self.assertGreater(abs(self.chain(rule["result"][2], env, self.trig, x) - target), 1e-3)
+                    self.assertClose(self.chain(item["replacement"]["result"][2], env, self.trig, x), target)
+                    if x == 0.4:
+                        # Where the inner function is positive the source is off by its sign only.
+                        self.assertClose(self.chain(rule["result"][2], env, self.trig, x), -target)
+
+    def test_reciprocal_powers_stay_inside(self):
+        # The PR 17 review counterexample: tan = cot = -1, so the integrand is -1, and
+        # m - 2 n p = 0. With the extracted power the sign-corrected rule gives +1.
+        env = dict(a=1, b=-1, c=1, d=0, e=1, m=1, n=2, n2=4, p=0.25, g=1)
+        x = -math.pi / 4
+        for item in self.cases("4.3.9"):
+            with self.subTest(item=(item["rule_id"], item["source_revision"])):
+                _, rule = shipped(item)
+                target = evaluate(rule["pattern"][1], {**env, "x": x}, self.trig)
+                self.assertAlmostEqual(target, -1)
+                self.assertAlmostEqual(self.chain(self.flipped(rule["result"])[2], env, self.trig, x), 1, places=6)
+                self.assertAlmostEqual(self.chain(item["replacement"]["result"][2], env, self.trig, x), -1, places=6)
+
+    def test_gamma_residual_integral(self):
+        # Gamma[2, z] = (1 + z) e^-z is the upper incomplete gamma function of order 2.
+        def gamma(s, z):
+            self.assertEqual(s, 2)
+            return (1 + z) * math.exp(-z)
+        funcs = {"Gamma": gamma}
+        env = dict(a=0.3, b=0.7, c=1.5, d=0.9, n=2, p=2)
+        for item in self.cases("8.6", 2):
+            with self.subTest(revision=item["source_revision"]):
+                _, rule = shipped(item)
+                self.assertEqual(item["replacement"]["constraints"], rule["constraints"] + [["NeQ", "n", 0]])
+                factors, subst = split_product(rule["result"])
+                self.assertEqual((subst[0], subst[1][0]), ("Subst", "Gamma"))
+                coef = math.prod(evaluate(f, env, funcs) for f in factors)
+                original = lambda y: coef * evaluate(subst[1], {**env, "x": evaluate(subst[3], {**env, "x": y}, funcs)}, funcs)
+                for x in (0.4, 1.0, 2.7):
+                    target = evaluate(rule["pattern"][1], {**env, "x": x}, funcs)
+                    self.assertGreater(abs(derivative(original, x) - target), 1e-3)
+                    self.assertAlmostEqual(self.chain(item["replacement"]["result"], env, funcs, x), target, places=6)
+
+    def test_gamma_guard_rejects_n_zero(self):
+        # 1/n is undefined at n = 0, where the integrand Gamma[p, d (a + b Log[c])]/x is finite.
+        for item in self.cases("8.6", 2):
+            with self.subTest(revision=item["source_revision"]):
+                _, rule = shipped(item)
+                for n, admitted in ((0, False), (2, True), (-1.5, True)):
+                    env = dict(a=1, b=1, c=1, d=1, p=1, n=n)
+                    rejects = lambda constraints: any(
+                        k[0] == "NeQ" and evaluate(k[1], env, {}) == evaluate(k[2], env, {}) for k in constraints)
+                    self.assertFalse(rejects(rule["constraints"]))
+                    self.assertEqual(rejects(item["replacement"]["constraints"]), not admitted)
+
+    def test_sine_power_under_cosine_substitution(self):
+        # ff = FreeFactors[Cos[e + f x], x] = 1. Python's pow takes the principal branch for a
+        # negative base, so the points with Sin[e + f x] < 0 give complex values.
+        envs = (dict(a=2.0, b=0.7, c=1.3, e=0.2, f=1.1, m=1 / 3, n=1, p=0.5, ff=1),
+                dict(a=2.0, b=-0.4, c=-0.8, e=0.0, f=1.0, m=-2.5, n=3, p=-1, ff=1))
+        for item in self.cases("4.1.7", 2):
+            _, rule = shipped(item)
+            self.assertEqual(rule["constraints"], item["replacement"]["constraints"])
+            for payload in (rule, item["replacement"]):
+                self.assertEqual(payload["result"][1][1][:2], ["Set", "ff"])
+            for env in envs:
+                for t in (0.6, 1.9, 3.6, 4.4):
+                    x = (t - env["e"]) / env["f"]
+                    with self.subTest(revision=item["source_revision"], m=env["m"], t=t):
+                        target = evaluate(rule["pattern"][1], {**env, "x": x}, self.trig)
+                        self.assertGreater(abs(self.chain(rule["result"][2], env, self.trig, x) - target), 1e-3)
+                        self.assertAlmostEqual(self.chain(item["replacement"]["result"][2], env, self.trig, x),
+                                               target, places=6)
 
 
 if __name__ == "__main__":

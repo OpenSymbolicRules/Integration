@@ -48,8 +48,7 @@ further three are RUBI `Module[{aa, bb}, ...]` locals, which are bound by the
 a host cannot tell them apart from a free name. The remainder have not been
 characterised.
 
-A host must supply a global symbol of that name for such a rule to apply, which
-is the same defect as issue 1 on a smaller scale.
+A later review identified eight upstream uses of an unbound `u` in the expanded corpus, present in both pinned editions. Consumers can use the [rule-specific errata](rubi-release.md#unbound-symbol-in-eight-rubi-rules) for the four algebraic guards and four trigonometric residuals. Other free names still require individual investigation.
 
 ## 3. Empty rule files
 

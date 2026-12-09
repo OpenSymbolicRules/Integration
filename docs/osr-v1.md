@@ -6,11 +6,25 @@ generated, never edited by hand:
 
 | File | Content |
 |---|---|
-| `v1/integration.osr.json` | 3,015 integration rules (`calculus1#int`, lambdas as `OMBIND fns1#lambda`), with verification records over ℝ and ℂ. |
+| `v1/integration.osr.json` | Integration rules (`calculus1#int`, lambdas as `OMBIND fns1#lambda`), with verification records over ℝ and ℂ. |
 | `v1/integration.report.json` | Machine-readable audit: metrics per domain and the rules not migrated. |
 | `v1/integration.report.md` | The same audit for humans, with the findings of every rule. |
 
-The report with source digest `91657130570f4d8ff783442b329fe1b367f8c2f0c9ed93072ca5bbc1631cbcd2`
+The Integration report contains 4,096 entries. Over ℝ, 1,800
+have proofs and 2,296 have counterexamples. A `vacuous:` finding marks a
+proof whose hypotheses or source domain admit no application. Over ℂ, 745
+have proofs, including 419 with reviewed mappings and certification. The
+machine-readable report provides the counts for every status under
+`metrics.real` and `metrics.complex`.
+
+The RUBI 4.17.3.0 cells 4.7.9 #44, 4.7.9 #45 and 5.3.6 #5 remain in the
+pinned source edition. Their source addresses and the reason for deferral
+appear in `not_migrated`. Each uses the literal `ImaginaryI` in a residual
+integral. The fragment needs a carrier-specific meaning for the imaginary unit
+before these cells can be exported. The fidelity checker rejects a projection
+that substitutes a free pattern variable for this constant.
+
+The earlier report with source digest `91657130570f4d8ff783442b329fe1b367f8c2f0c9ed93072ca5bbc1631cbcd2`
 adds proofs for 74 strengthened variants over ℝ, including 12 over ℂ. It also
 adds a complex proof for 1.2.1.3 #32. The catalogue records 1,096 real proofs
 and 568 complex proofs, of which 273 are certified.

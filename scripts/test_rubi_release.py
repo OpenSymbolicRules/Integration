@@ -35,7 +35,11 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(sum(len(f["omitted"]) for f in files), 19)
         errata = json.loads((edition / "errata.json").read_text())
         self.assertEqual(sorted(i["section"] for i in errata),
-                         ["3.3", "4.5.2.1", "8.1", "8.1", "8.2", "8.4", "8.5", "9.1", "9.1"])
+                         ["1.4.1"] * 4 + ["3.3", "4.1.10", "4.1.7", "4.1.9", "4.1.9", "4.3.9", "4.3.9", "4.5.2.1",
+                                           "4.5.9", "4.5.9", "5.3.2", "5.3.2", "8.1", "8.1", "8.2", "8.4",
+                                           "8.5", "8.6", "9.1", "9.1"])
+        registry = json.loads((ROOT / "docs/rubi-errata.json").read_text())
+        self.assertEqual(errata, [r for r in registry if r["source_revision"] == RELEASE])
         for issue in (i for i in errata if i["action"] == "replace"):
             doc = json.loads((edition / "rules" / issue["file"]).read_text())
             rule = next(r for r in doc["rules"] if r["id"] == issue["rule_id"])
