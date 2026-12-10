@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is distributed under a GPL license any more.
 
 ### Added
+- Publish v1 artifacts from Verification report `6fcec279…` (Lean
+  `372a9ea`): 15 more rules with order conditions proved over ℂ (760 in all).
 - Publish v1 artifacts from Verification report `c60fda5d…` (Lean
   `684df41`): order conditions (`relation1#gt`, `relation1#geq`) are
   interpreted over ℂ between real values (provisional mapping), and 872
