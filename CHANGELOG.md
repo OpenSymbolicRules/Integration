@@ -30,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is distributed under a GPL license any more.
 
 ### Added
+- Publish v1 artifacts from Verification report `c60fda5d…` (Lean
+  `684df41`): order conditions (`relation1#gt`, `relation1#geq`) are
+  interpreted over ℂ between real values (provisional mapping), and 872
+  rules are refuted over ℂ by transporting their real counterexamples
+  (1,517 complex counterexamples in all; 46 rules remain unsupported over ℂ).
 - Record the unary sign guard for Rubi 4.1.10 rule 5 in both editions, with branch-selection regressions and a local derivative theorem for the two Chi substitutions (issue #18).
 - Add hash-linked Lean evidence and domain qualifications for all six issue-16 replacements in both Rubi editions.
 - Correct six Rubi rules through replacement errata in both lineages (issue #16): the lost exponent of `ArcTan[c x^n]` and `ArcCot[c x^n]` in 5.3.2 #17 and #18, the swapped substitution signs of 4.3.9 #31 and #32 (whose residual now keeps the reciprocal powers inside the fractional power), the missing residual `Int` of 8.6 #19 (with an added `NeQ[n, 0]` guard), and the cosine power that replaces `(c Sin[e + f x])^m` in 4.1.7 #51. The shipped rule files keep the source text; numerical witnesses check each original and replacement.
