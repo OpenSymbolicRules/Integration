@@ -329,6 +329,24 @@ class ProportionalSubstitutionWitness(unittest.TestCase):
                 self.check(item, {**base, "f": 0.9, "g": 2.0, "h": 3.0}, holds=True)
 
 
+def lean_evidence(index, issue):
+    """(revision, section, id, digest) pairs of a Lean evidence index, and of the live
+    replacements of an issue. Each theorem must be stated and have its axioms printed."""
+    reviewed = []
+    for group in json.loads((ROOT / "verification" / index).read_text()):
+        lean = (ROOT / "verification" / group["file"]).read_text()
+        theorem = group["theorem"]
+        assert f"theorem {theorem} " in lean, theorem
+        assert f"#print axioms {theorem}\n" in lean, theorem
+        assert "sorry" not in lean
+        for record in group["records"]:
+            reviewed.append((record["revision"], group["section"], record["id"],
+                             record["replacement_sha256"]))
+    expected = [(r["source_revision"], r["section"], r["rule_id"], digest(r["replacement"]))
+                for r in replacements() if r["issue"].endswith(issue)]
+    return reviewed, expected
+
+
 def split_product(expr):
     """Coefficient factors and last operand of a Multiply, or of a release Star."""
     if expr[0] == "Star":
@@ -363,18 +381,7 @@ class Issue16Witness(unittest.TestCase):
         return coef(x) * evaluate(last[1][1], {**env, "x": U(x)}, funcs) * derivative(U, x)
 
     def test_scoped_lean_evidence_matches_reviewed_replacements(self):
-        evidence = json.loads((ROOT / "verification/RubiErrata16.json").read_text())
-        reviewed = []
-        for group in evidence:
-            lean = (ROOT / "verification" / group["file"]).read_text()
-            theorem = group["theorem"]
-            self.assertIn(f"theorem {theorem} ", lean)
-            self.assertIn(f"#print axioms {theorem}\n", lean)
-            for record in group["records"]:
-                reviewed.append((record["revision"], group["section"], record["id"],
-                                 record["replacement_sha256"]))
-        expected = [(r["source_revision"], r["section"], r["rule_id"], digest(r["replacement"]))
-                    for r in replacements() if r["issue"].endswith("/16")]
+        reviewed, expected = lean_evidence("RubiErrata16.json", "/16")
         self.assertEqual(len(expected), 12)
         self.assertCountEqual(reviewed, expected)
 
@@ -532,6 +539,11 @@ class Issue21Witness(unittest.TestCase):
         for item, _, _ in self.cases():
             found[item["source_revision"]].setdefault(item["section"], set()).add(item["rule_id"])
         self.assertEqual(found, self.ids)
+
+    def test_lean_evidence_matches_reviewed_replacements(self):
+        reviewed, expected = lean_evidence("RubiErrata21.json", "/21")
+        self.assertEqual(len(expected), 23)
+        self.assertCountEqual(reviewed, expected)
 
     def test_secant_rule_keeps_the_tangent_coefficient(self):
         for item, old, new in self.cases("4.1.0.2"):

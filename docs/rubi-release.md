@@ -91,7 +91,22 @@ The replacements of 4.5.9 release cells 18 and 20 are the only ones that change 
 
 The scan also reported rules that need no change: 1.4.1 #103 (release cell 56), where `b c = a d` makes the quotient constant for every `n`; 4.7.5 #3–#5 (release cells 61–63), where a Pythagorean identity removes the angle; and 9.1 #2 (release 1.1.1.1 cell 3), where `b = 0` removes `x^n`. The unloaded legacy file 1.3.4 "Normalizing algebraic functions" contains an older copy of 1.4.1 #107 as rule 11. The manifest excludes that file, so it has no erratum.
 
-`scripts/test_rubi_errata.py` evaluates every original and replacement by the chain rule at explicit points. Each replacement reproduces its integrand, and each original fails on an input that its own conditions accept. These are numerical witnesses on real points. No Lean certificate is attached to these records. The slope `e` (`f` in 4.1.0.2) must be nonzero, which the source conditions do not state.
+`scripts/test_rubi_errata.py` evaluates every original and replacement by the chain rule at explicit points. Each replacement reproduces its integrand, and each original fails on an input that its own conditions accept. These are numerical witnesses on real points. The slope `e` (`f` in 4.1.0.2) must be nonzero, which the source conditions do not state.
+
+### Lean verification of the issue-21 replacements
+
+The [evidence index](../verification/RubiErrata21.json) binds twelve declarations of [RubiErrata21.lean](../verification/RubiErrata21.lean) to the 23 replacement payloads, one per rule and edition. A regression test compares the SHA-256 of each live replacement against this index. As for issue 16, a theorem represents the residual integral by a function `P` whose derivative at the substitution point is the residual integrand, and shows that the replacement differentiates to the integrand. The integration parameter is real, the coefficients are complex and the axioms are `propext`, `Classical.choice` and `Quot.sound`.
+
+| Section and maintenance IDs | Lean declaration in namespace `Issue21` | Domain proved |
+|---|---|---|
+| 4.1.0.2 #16 | `secTan` | `n = 2k + 1` for any integer `k`, `a ≠ 0`, `f ≠ 0`, sine and cosine nonzero at the point, principal complex power `m`. |
+| 4.1.9 #43, #44, #47, #48 | `tanSine`, `cotCosine`, `cotSine`, `tanCosine` (from `oddDirect` and `oddReciprocal`) | `m = 2k + 1`, `e ≠ 0`, `g ≠ 0`, cosine (resp. sine) nonzero, and both nonzero for #47 and #48. The trinomial is an arbitrary function `W` of the substituted function, so `n` and `p` are any complex numbers once `n2 = 2 n` identifies the pattern's trinomial with `W`. |
+| 4.5.9 #19, #20, #23, #24 | `sinSec`, `cosCsc`, `tanSec`, `cotCsc` (from `secPower` and `secRatio`) | `m = 2k + 1`, integers `n` and `p`, `e ≠ 0`, `f ≠ 0`, sine and cosine nonzero. |
+| 4.5.9 #26 | `cotEven` | `m = 2j`, `n = 2l`, any complex `p`, `e ≠ 0`, `f ≠ 0`, sine nonzero. The residual writes `x^m/(1 + f^2 x^2)` before the power; `ExpandToSum` is the identity. |
+| 1.2.2.1 (release cell 5) | `quarticFactor` | Pointwise identity of the two integrands at any complex `y = x^n`, with `b^2 = 4 a c`, `2 c d = b e`, `q = 2j + 1`, `c ≠ 0`, `e ≠ 0` and a nonzero trinomial. Integer powers stand for `e^(q-1)` and `c^((q-1)/2)`. |
+| 1.4.1 #107 | `monomial` | `x ≠ 0` of either sign, `f ≠ 0`, principal complex power `m`; the extracted factor is locally constant. |
+
+The constants `g` and `f` that `Module` binds with `FreeFactors` are 1 in Rubi; the theorems hold for every nonzero real value, which covers the corrected powers of `g` and `f`. The theorems do not cover the original rules, whose failures the numerical witnesses show, nor a CAS matcher's choice of bindings.
 
 ## Reproduce the released edition
 
