@@ -32,7 +32,7 @@ RUBI helpers and operational constructs still require explicit interpretation.
 Lean (`OpenSymbolicRules/Lean`) and tracked by
 `OpenSymbolicRules/Verification`: 4,096 entries, 1,017 of them from the RUBI 4.17.3.0 release. Over ℝ,
 1,800 are proved and certified and 2,296 have counterexamples. Over ℂ, 760
-are proved (419 certified), 1,694 have counterexamples, 1,631 are unproved and 11 are
+are proved (419 certified), 1,821 have counterexamples, 1,508 are unproved and 7 are
 unsupported. The report also lists 529 v0.1 source identities and three RUBI 4.17.3.0 cells outside the fragment. The v1 catalogue includes 1,224 strengthened variants (147 of them from the
 release, 16 of them descendants of strengthened variants), 14 corrected variants and four generalized variants. The default v0.1 manifest counts 7,418 source entries.
 Run `just source-status` to compare their original identities with v1.

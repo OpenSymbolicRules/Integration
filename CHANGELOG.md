@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is distributed under a GPL license any more.
 
 ### Added
+- Publish v1 artifacts from Verification report `71e6ba97…`: `arcsin`,
+  `arccos` and `arcsinh` interpreted over ℂ and 127 more rules refuted over ℂ
+  (1,821 complex counterexamples; 7 rules unsupported over ℂ).
 - Publish v1 artifacts from Verification report `208c1ca4…` (Lean
   `47b4089`): `coth` and `arctanh` interpreted over ℂ and 177 more rules
   refuted over ℂ (1,694 complex counterexamples; 11 rules unsupported over ℂ).
