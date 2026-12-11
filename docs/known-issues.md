@@ -50,6 +50,8 @@ characterised.
 
 A later review identified eight upstream uses of an unbound `u` in the expanded corpus, present in both pinned editions. Consumers can use the [rule-specific errata](rubi-release.md#unbound-symbol-in-eight-rubi-rules) for the four algebraic guards and four trigonometric residuals. Other free names still require individual investigation.
 
+The converse defect, a pattern variable that the conditions and the result ignore, is covered by [separate errata](rubi-release.md#unused-pattern-variables-issue-21) for both editions.
+
 ## 3. Empty rule files
 
 The [recovery archive](recovered-sections.md) now covers all 30 previously empty loaded files. The initial recovery added 68 entries. The [expanded profile](source-edition.md) now loads 7,418 entries across 198 populated sections. The investigation below records earlier snapshots.

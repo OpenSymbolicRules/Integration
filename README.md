@@ -7,7 +7,7 @@
 Start with [Albert D. Rich’s final Rubi 4.17.3.0 release](docs/rubi-release.md).
 Its [ordered OSR manifest](editions/rubi-4.17.3.0/rules/meta.json) contains
 **7,375 converted entries in 198 sections**. Apply the
-[release errata](editions/rubi-4.17.3.0/errata.json) when enabling rules: records correct source formulas, make the behavior of four unbound-symbol guards explicit, or enable omitted rules with additional guards. See the [edition-specific decisions](docs/rubi-release.md#unbound-symbol-in-eight-rubi-rules) and the [six substitution errors of issue #16](docs/rubi-release.md#six-incorrect-substitutions-issue-16).
+[release errata](editions/rubi-4.17.3.0/errata.json) when enabling rules: records correct source formulas, make the behavior of four unbound-symbol guards explicit, or enable omitted rules with additional guards. See the [edition-specific decisions](docs/rubi-release.md#unbound-symbol-in-eight-rubi-rules), the [six substitution errors of issue #16](docs/rubi-release.md#six-incorrect-substitutions-issue-16) and the [unused pattern variables of issue #21](docs/rubi-release.md#unused-pattern-variables-issue-21).
 [Post-release open-source CAS additions](docs/post-rubi.md) have independent provenance.
 
 The [compatibility profile](docs/source-edition.md) loads 7,418 entries from

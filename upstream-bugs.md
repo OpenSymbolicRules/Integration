@@ -1,5 +1,14 @@
 # Upstream bugs
 
+## Rubi 4.17.3.0 unused pattern variables in 4.1.0.2, 4.1.9, 1.2.2.1, 4.5.9 and 1.4.1
+
+Eleven rules of maintenance revision `61e9c18` and twelve of release `f7fa0fd` bind a pattern variable that neither the conditions nor the result use correctly. The 4.1.0.2 rule for `(a Sec)^m (b Tan)^n` ignores `b`. Four rules of 4.1.9, and cell 5 of 1.2.2.1 in the release, use `2 n` without testing `n2 = 2 n`. In 4.5.9, two rules drop the coefficient `c`, two repeat `c` in place of `a`, and two write `sec` inside a cosecant trinomial. In 1.4.1 the factor extracted from `(f x)^m` uses `c` instead of `f`. John Verzani reported 4.1.0.2 and 4.1.9; a scan of both editions found the others. See the [edition addresses, replacements and witnesses](docs/rubi-release.md#unused-pattern-variables-issue-21) and [original report](https://github.com/OpenSymbolicRules/Integration/issues/21).
+[4.1.0.2 line 21](https://github.com/RuleBasedIntegration/Rubi/blob/61e9c18ea248061cd83c67882f7c91a73cef912d/Rubi/IntegrationRules/4%20Trig%20functions/4.1%20Sine/4.1.0.2%20%28a%20trg%29%5Em%20%28b%20tan%29%5En.m#L21) ·
+[4.1.9 line 28](https://github.com/RuleBasedIntegration/Rubi/blob/61e9c18ea248061cd83c67882f7c91a73cef912d/Rubi/IntegrationRules/4%20Trig%20functions/4.1%20Sine/4.1.9%20trig%5Em%20%28a%2Bb%20sin%5En%2Bc%20sin%5E%282%20n%29%29%5Ep.m#L28) ·
+[4.5.9 line 10](https://github.com/RuleBasedIntegration/Rubi/blob/61e9c18ea248061cd83c67882f7c91a73cef912d/Rubi/IntegrationRules/4%20Trig%20functions/4.5%20Secant/4.5.9%20trig%5Em%20%28a%2Bb%20sec%5En%2Bc%20sec%5E%282%20n%29%29%5Ep.m#L10) ·
+[1.4.1 line 433](https://github.com/RuleBasedIntegration/Rubi/blob/61e9c18ea248061cd83c67882f7c91a73cef912d/Rubi/IntegrationRules/1%20Algebraic%20functions/1.4%20Miscellaneous/1.4.1%20Algebraic%20function%20simplification.m#L433) ·
+[release 1.2.2.1 line 47](https://github.com/RuleBasedIntegration/Rubi/blob/f7fa0fd7bfacd326bc9e125473c5bad41cfad4e4/Rubi/IntegrationRules/1%20Algebraic%20functions/1.2%20Trinomial%20products/1.2.2%20Quartic/1.2.2.1%20%28a%2Bb%20x%5E2%2Bc%20x%5E4%29%5Ep.m#L47)
+
 ## Rubi 4.17.3.0 binary call to the unary NegQ predicate
 
 In both release `f7fa0fd` (4.1.10 cell 5) and maintenance revision `61e9c18` (line 8), an extra zero in `NegQ[c*f*fz/d,0]` disables a Chi substitution. Both upstream utility files define the unary predicate only. The edition-specific replacements restore the unary guard. [Source report](https://github.com/OpenSymbolicRules/Integration/issues/18) · [Applicability and regression witnesses](docs/rubi-release.md#unary-sign-guard-for-the-hyperbolic-cosine-integral-issue-18)

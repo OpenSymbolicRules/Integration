@@ -20,6 +20,8 @@ from check_duplicate_rules import canonical_payload
 ROOT = Path(__file__).resolve().parents[1]
 COMPAT = "61e9c18ea248061cd83c67882f7c91a73cef912d"
 RELEASE = "f7fa0fd7bfacd326bc9e125473c5bad41cfad4e4"
+# Replacements whose pattern differs from the source (issue #21).
+MIXED_PATTERNS = {("4.5.9", 24, COMPAT), ("4.5.9", 26, COMPAT), ("4.5.9", 18, RELEASE), ("4.5.9", 20, RELEASE)}
 
 
 def records():
@@ -74,7 +76,12 @@ class ErrataRecords(unittest.TestCase):
                 self.assertEqual(item["action"], "replace")
                 self.assertEqual(item["replacement_sha256"], digest(item["replacement"]))
                 self.assertNotEqual(item["payload_sha256"], item["replacement_sha256"])
-                self.assertEqual(rule["pattern"], item["replacement"]["pattern"])
+                pattern = json.dumps(rule["pattern"])
+                if (item["section"], item["rule_id"], item["source_revision"]) in MIXED_PATTERNS:
+                    # The source mixes csc and sec under one substitution; only that head changes.
+                    self.assertEqual(pattern.count('"sec"'), 1)
+                    pattern = pattern.replace('"sec"', '"csc"')
+                self.assertEqual(pattern, json.dumps(item["replacement"]["pattern"]))
                 self.assertTrue(item["issue"].startswith("https://github.com/OpenSymbolicRules/Integration/issues/"))
                 if item["source_revision"] == COMPAT:
                     self.assertIn(item["file"], manifest["load_order"])
@@ -83,9 +90,9 @@ class ErrataRecords(unittest.TestCase):
                     self.assertEqual(item["source_revision"], RELEASE)
                     self.assertIsInstance(item["source_cell"], int)
                 seen.add((item["section"], item["source_revision"]))
-        # Twenty-two replacements in each source lineage.
-        self.assertEqual(len(replacements()), 44)
-        self.assertEqual(len(seen), 28)
+        # Thirty-three replacements in the compatibility lineage, thirty-four in the release.
+        self.assertEqual(len(replacements()), 67)
+        self.assertEqual(len(seen), 31)
 
 
 class CoshIntegralGuard(unittest.TestCase):
@@ -480,6 +487,133 @@ class Issue16Witness(unittest.TestCase):
                         self.assertGreater(abs(self.chain(rule["result"][2], env, self.trig, x) - target), 1e-3)
                         self.assertAlmostEqual(self.chain(item["replacement"]["result"][2], env, self.trig, x),
                                                target, places=6)
+
+
+class Issue21Witness(unittest.TestCase):
+    """Pattern variables that the source neither constrains nor carries to the result (issue #21).
+
+    The derivative of coef * Subst[Int[body, x], x, U] is coef * body(U) U'. The factors that
+    Module binds with FreeFactors are 1 in Rubi for these arguments; the replacements also hold
+    for any other nonzero constant, which the tests check with 1.7."""
+
+    trig = {"sin": math.sin, "cos": math.cos, "tan": math.tan, "cot": lambda x: 1 / math.tan(x),
+            "sec": lambda x: 1 / math.cos(x), "csc": lambda x: 1 / math.sin(x)}
+    trig.update({name.title(): fn for name, fn in trig.items()})
+    trig["ExpandToSum"] = lambda u, x: u
+    ids = {COMPAT: {"1.4.1": {107}, "4.1.0.2": {16}, "4.1.9": {43, 44, 47, 48}, "4.5.9": {19, 20, 23, 24, 26}},
+           RELEASE: {"1.2.2.1": {5}, "1.4.1": {63}, "4.1.0.2": {18}, "4.1.9": {25, 26, 35, 36},
+                     "4.5.9": {7, 8, 17, 18, 20}}}
+
+    def cases(self, section=None):
+        for item in replacements():
+            if item["issue"].endswith("/21") and section in (None, item["section"]):
+                yield item, shipped(item)[1], item["replacement"]
+
+    def rate(self, result, env, x):
+        """Derivative at x of the result, given that Int[body, x]' = body."""
+        if result[0] == "Module":
+            result = result[2]
+        factors, last = split_product(result)
+        coef = math.prod(evaluate(f, {**env, "x": x}, self.trig) for f in factors)
+        if last[0] == "Int":
+            return coef * evaluate(last[1], {**env, "x": x}, self.trig)
+        self.assertEqual((last[0], last[1][0], last[1][2], last[2]), ("Subst", "Int", "x", "x"))
+        U = lambda y: evaluate(last[3], {**env, "x": y}, self.trig)
+        return coef * evaluate(last[1][1], {**env, "x": U(x)}, self.trig) * derivative(U, x)
+
+    def assertClose(self, value, target):
+        self.assertLess(abs(value - target), 1e-6 * abs(target))
+
+    def assertDiffers(self, value, target):
+        self.assertGreater(abs(value - target), 1e-4 * abs(target))
+
+    def test_inventory(self):
+        found = {COMPAT: {}, RELEASE: {}}
+        for item, _, _ in self.cases():
+            found[item["source_revision"]].setdefault(item["section"], set()).add(item["rule_id"])
+        self.assertEqual(found, self.ids)
+
+    def test_secant_rule_keeps_the_tangent_coefficient(self):
+        for item, old, new in self.cases("4.1.0.2"):
+            self.assertEqual(new["constraints"], [["FreeQ", ["List", "a", "b", "e", "f", "m"], "x"],
+                                                  *old["constraints"][1:]])
+            for b, n in ((2, 1), (-0.7, 3), (1.5, -1), (-2, -3)):
+                env = dict(a=1.3, b=b, e=0.2, f=1.1, m=3, n=n)
+                for x in (0.4, 2.0, 3.3):
+                    with self.subTest(revision=item["source_revision"], b=b, n=n, x=x):
+                        target = evaluate(new["pattern"][1], {**env, "x": x}, self.trig)
+                        self.assertClose(self.rate(new["result"], env, x), target)
+                        self.assertClose(self.rate(old["result"], env, x) * b ** n, target)
+                        self.assertDiffers(self.rate(old["result"], env, x), target)
+                        self.assertClose(self.rate(new["result"], {**env, "b": 1}, x),
+                                         self.rate(old["result"], env, x))
+
+    def test_secant_rule_rejects_the_reported_bindings(self):
+        # 4.7.7 #727: Sec[x] Tan[x]/(Sec[x]^2 + 1) with b = 1/(Sec[x]^2 + 1). The source returns Sec[x].
+        for _, old, new in self.cases("4.1.0.2"):
+            self.assertNotIn("b", old["constraints"][0][1])
+            self.assertIn("b", new["constraints"][0][1])
+            x = 0.7
+            sec, tan = 1 / math.cos(x), math.tan(x)
+            self.assertClose(self.rate(old["result"], dict(a=1, e=0, f=1, m=1, n=1), x), sec * tan)
+            self.assertDiffers(sec * tan, sec * tan / (sec ** 2 + 1))
+
+    def test_trinomial_exponents_are_related(self):
+        relation = ["EqQ", "n2", ["Multiply", 2, "n"]]
+        for item, old, new in self.cases("4.1.9"):
+            self.assertNotIn('"n2"', json.dumps([old["constraints"], old["result"]]))
+            self.assertEqual(new["constraints"], [old["constraints"][0], relation, *old["constraints"][1:]])
+            for m, n, p in ((1, 1, 1), (3, 2, -1), (-1, 3, 0.5), (5, 1, 1.5)):
+                env = dict(a=2, b=0.7, c=1.3, d=0.1, e=1.2, f=0.9, g=1, m=m, n=n, n2=2 * n, p=p)
+                for x in (0.3, 0.6, 0.9):
+                    with self.subTest(revision=item["source_revision"], rule=item["rule_id"], env=env, x=x):
+                        target = evaluate(new["pattern"][1], {**env, "x": x}, self.trig)
+                        self.assertClose(self.rate(new["result"], env, x), target)
+                        self.assertClose(self.rate(new["result"], {**env, "g": 1.7}, x), target)
+                        self.assertClose(self.rate(old["result"], env, x), target)
+                        unrelated = evaluate(old["pattern"][1], {**env, "n2": 2 * n + 1, "x": x}, self.trig)
+                        self.assertDiffers(self.rate(old["result"], env, x), unrelated)
+
+    def test_quartic_exponents_are_related(self):
+        for _, old, new in self.cases("1.2.2.1"):
+            self.assertEqual(new["result"], old["result"])
+            self.assertEqual(new["constraints"], [["FreeQ", ["List", "a", "b", "c", "d", "e", "n", "p"], "x"],
+                                                  ["EqQ", "n2", ["Multiply", 2, "n"]], *old["constraints"][1:]])
+            # b^2 = 4 a c and 2 c d = b e.
+            for q in (-3, 1, 3):
+                env = dict(a=4.5, b=6, c=2, d=1.5, e=1, n=1.5, n2=3, p=0.25, q=q, u=1.1, x=0.8)
+                self.assertClose(self.rate(new["result"], env, 0.8), evaluate(new["pattern"][1], env, self.trig))
+                other = evaluate(new["pattern"][1], {**env, "n2": 4}, self.trig)
+                self.assertDiffers(self.rate(old["result"], env, 0.8), other)
+
+    def test_secant_trinomials_keep_every_coefficient(self):
+        for item, old, new in self.cases("4.5.9"):
+            even = item["rule_id"] == (26 if item["source_revision"] == COMPAT else 20)
+            self.assertEqual(new["constraints"], old["constraints"])
+            heads = json.dumps(new["pattern"])
+            self.assertFalse('"sec"' in heads and '"csc"' in heads)
+            for m, n, p in (((2, 2, 1), (4, 2, -1), (-2, 4, 0.5)) if even else
+                            ((1, 1, 1), (3, 2, -1), (-1, 3, 2), (5, 1, -2))):
+                env = dict(a=2, b=0.7, c=1.3, d=0.1, e=1.2, f=1, m=m, n=n, n2=2 * n, p=p)
+                for x in (0.2, 0.5, 0.9):
+                    with self.subTest(revision=item["source_revision"], rule=item["rule_id"], env=env, x=x):
+                        target = evaluate(new["pattern"][1], {**env, "x": x}, self.trig)
+                        self.assertClose(self.rate(new["result"], env, x), target)
+                        self.assertClose(self.rate(new["result"], {**env, "f": 1.7}, x), target)
+                        source = evaluate(old["pattern"][1], {**env, "x": x}, self.trig)
+                        self.assertDiffers(self.rate(old["result"], env, x), source)
+
+    def test_monomial_factor_uses_its_own_coefficient(self):
+        for _, old, new in self.cases("1.4.1"):
+            self.assertEqual(new["constraints"], old["constraints"])
+            env = dict(a=2, b=0.7, c=1.3, d=0.4, e=1.2, f=3, m=0.5, n=0.5, p=1.5, x=0.8)
+            funcs = {**self.trig, "Simp": lambda u: u}
+            value = lambda rule: math.prod(evaluate(f, env, funcs) for f in (
+                *split_product(rule["result"])[0], split_product(rule["result"])[1][1]))
+            target = evaluate(new["pattern"][1], env, funcs)
+            self.assertClose(value(new), target)
+            self.assertClose(value(old) * (3 / 1.3) ** 0.5, target)
+            self.assertDiffers(value(old), target)
 
 
 if __name__ == "__main__":

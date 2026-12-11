@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is distributed under a GPL license any more.
 
 ### Added
+- Correct Rubi rules with unused pattern variables through replacement errata, eleven in the compatibility profile and twelve in the 4.17.3.0 release (issue #21): `b` in 4.1.0.2 #16, the missing `EqQ[n2, 2*n]` of 4.1.9 #43, #44, #47, #48 and of release 1.2.2.1 cell 5, the coefficients and mixed `csc`/`sec` patterns of 4.5.9 #19, #20, #23, #24 and #26, and the factor `(f x)^m/x^m` of 1.4.1 #107. Two replacements per edition change the pattern. The shipped rule files keep the source text; numerical witnesses check each original and replacement.
 - Publish v1 artifacts from Verification report `71e6ba97…`: `arcsin`,
   `arccos` and `arcsinh` interpreted over ℂ and 127 more rules refuted over ℂ
   (1,821 complex counterexamples; 7 rules unsupported over ℂ).
